@@ -208,66 +208,112 @@
     setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 220);
   }
 
-  // FaceMesh AR Tracking State (Duo / Multi-Person up to 2 faces!)
-  let faceMeshDetector = null;
-  let faceProcessing = false;
+  // Map normalized videoEl landmark (vx, vy in 0..1) -> normalized liveCanvas (cx, cy in 0..1)
+  function mapVideoPointToCanvas(vx, vy) {
+    const vw = videoEl.videoWidth || 1280;
+    const vh = videoEl.videoHeight || 720;
+    const cw = liveCanvas.width || 960;
+    const ch = liveCanvas.height || 720;
+    const effectiveZoom = state.cameraZoom || 1;
+    const targetRatio = cw / ch;
+    const videoRatio = vw / vh;
+
+    let sw, sh;
+    if (videoRatio > targetRatio) {
+      sh = vh / effectiveZoom;
+      sw = sh * targetRatio;
+    } else {
+      sw = vw / effectiveZoom;
+      sh = sw / targetRatio;
+    }
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+
+    let nx = (vx * vw - sx) / sw;
+    const ny = (vy * vh - sy) / sh;
+    if (state.mirrored) nx = 1 - nx;
+    return { x: nx, y: ny };
+  }
+
+  // FaceLandmarker AR Tracking State (Tasks-Vision — zero WASM collision with Hands!)
+  let faceLandmarker = null;
+  let faceInitStarted = false;
   let lastFaceTime = 0;
   let detectedFaces = [];
 
-  function initFaceTracking() {
-    if (typeof window.FaceMesh === 'undefined' || faceMeshDetector) return;
+  async function initFaceTracking() {
+    if (faceInitStarted || !window.ZBoxVision) return;
+    faceInitStarted = true;
     try {
-      faceMeshDetector = new window.FaceMesh({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
-      });
-      faceMeshDetector.setOptions({
-        maxNumFaces: 2,
-        refineLandmarks: false,
-        minDetectionConfidence: 0.55,
-        minTrackingConfidence: 0.55
-      });
-      faceMeshDetector.onResults((results) => {
-        faceProcessing = false;
-        const faces = results.multiFaceLandmarks || [];
-        if (!faces.length) {
-          detectedFaces = [];
-          return;
-        }
-        const mx = (x) => (state.mirrored ? 1 - x : x);
-        detectedFaces = faces.map((lm) => {
-          const forehead = lm[10];
-          const chin = lm[152];
-          const lEye = lm[33];
-          const rEye = lm[263];
-          const lCheek = lm[205];
-          const rCheek = lm[425];
-
-          const fx1 = mx(lEye.x), fy1 = lEye.y;
-          const fx2 = mx(rEye.x), fy2 = rEye.y;
-          const dx = fx2 - fx1;
-          const dy = fy2 - fy1;
-          let ang = Math.atan2(dy, dx);
-          if (ang > Math.PI / 2) ang -= Math.PI;
-          if (ang < -Math.PI / 2) ang += Math.PI;
-
-          const eyeDist = Math.hypot(dx, dy);
-          const faceH = Math.hypot(mx(chin.x) - mx(forehead.x), chin.y - forehead.y);
-
-          return {
-            headX: mx(forehead.x) + Math.sin(ang) * faceH * 0.24,
-            headY: forehead.y - Math.cos(ang) * faceH * 0.24,
-            leftCheekX: mx(lCheek.x),
-            leftCheekY: lCheek.y,
-            rightCheekX: mx(rCheek.x),
-            rightCheekY: rCheek.y,
-            angle: ang,
-            scale: Math.max(0.65, Math.min(1.6, eyeDist * 5.2))
-          };
-        }).sort((a, b) => a.headX - b.headX);
+      const { FaceLandmarker, FilesetResolver } = window.ZBoxVision;
+      const fileset = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+      faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate: 'GPU'
+        },
+        runningMode: 'VIDEO',
+        numFaces: 2,
+        minFaceDetectionConfidence: 0.45,
+        minFacePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45
       });
     } catch (e) {
-      console.warn('FaceMesh init failed:', e);
+      console.warn('FaceLandmarker GPU failed, trying CPU:', e);
+      try {
+        const { FaceLandmarker, FilesetResolver } = window.ZBoxVision;
+        const fileset = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+          },
+          runningMode: 'VIDEO',
+          numFaces: 2
+        });
+      } catch (e2) {
+        console.warn('FaceLandmarker init failed:', e2);
+        faceInitStarted = false;
+      }
     }
+  }
+
+  function processFaceLandmarks(faces) {
+    if (!faces || !faces.length) {
+      detectedFaces = [];
+      return;
+    }
+    detectedFaces = faces.map((lm) => {
+      const forehead = mapVideoPointToCanvas(lm[10].x, lm[10].y);
+      const chin = mapVideoPointToCanvas(lm[152].x, lm[152].y);
+      const lEye = mapVideoPointToCanvas(lm[33].x, lm[33].y);
+      const rEye = mapVideoPointToCanvas(lm[263].x, lm[263].y);
+      const lCheek = mapVideoPointToCanvas(lm[205].x, lm[205].y);
+      const rCheek = mapVideoPointToCanvas(lm[425].x, lm[425].y);
+
+      const dx = rEye.x - lEye.x;
+      const dy = rEye.y - lEye.y;
+      let ang = Math.atan2(dy, dx);
+      if (ang > Math.PI / 2) ang -= Math.PI;
+      if (ang < -Math.PI / 2) ang += Math.PI;
+
+      const eyeDist = Math.hypot(dx, dy);
+      const faceH = Math.hypot(chin.x - forehead.x, chin.y - forehead.y);
+
+      return {
+        headX: forehead.x + Math.sin(ang) * faceH * 0.25,
+        headY: forehead.y - Math.cos(ang) * faceH * 0.25,
+        leftCheekX: lCheek.x,
+        leftCheekY: lCheek.y,
+        rightCheekX: rCheek.x,
+        rightCheekY: rCheek.y,
+        angle: ang,
+        scale: Math.max(0.65, Math.min(1.6, eyeDist * 5.0))
+      };
+    }).sort((a, b) => a.headX - b.headX);
   }
 
   // Initialize MediaPipe Hands
@@ -300,17 +346,14 @@
       const idx = lm[8];
       const thumb = lm[4];
       const palm = lm[9];
-      const mapX = (x) => (state.mirrored ? 1 - x : x);
-      const px = mapX(palm.x);
-      const py = palm.y;
-      const ix = mapX(idx.x);
-      const iy = idx.y;
+      const pMapped = mapVideoPointToCanvas(palm.x, palm.y);
+      const iMapped = mapVideoPointToCanvas(idx.x, idx.y);
       const pinchDist = Math.hypot(idx.x - thumb.x, idx.y - thumb.y);
       return {
-        x: ix,
-        y: iy,
-        palmX: px,
-        palmY: py,
+        x: iMapped.x,
+        y: iMapped.y,
+        palmX: pMapped.x,
+        palmY: pMapped.y,
         pinch: pinchDist < 0.075
       };
     });
@@ -401,6 +444,7 @@
       if (state.handControlOn) handStatusPill.classList.remove('hidden');
       resizeLiveCanvas();
       if (!handsDetector) initHandTracking();
+      if (!faceLandmarker && !faceInitStarted) initFaceTracking();
     } catch (err) {
       cameraErrorMsg.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera aktif & gunakan HTTPS (atau localhost).';
       cameraErrorMsg.classList.remove('hidden');
@@ -1146,11 +1190,13 @@
           const baseX = onLeft ? face.leftCheekX : face.rightCheekX;
           const baseY = onLeft ? face.leftCheekY : face.rightCheekY;
           const offset = Math.floor(perFaceIdx / 2) * 0.035;
-          pet.nx += (baseX + (onLeft ? -offset : offset) - pet.nx) * 0.38;
-          pet.ny += (baseY - pet.ny) * 0.38;
+          pet.nx += (baseX + (onLeft ? -offset : offset) - pet.nx) * 0.45;
+          pet.ny += (baseY - pet.ny) * 0.45;
           pet.angle += (face.angle - pet.angle) * 0.35;
           pet.scale = face.scale * 0.66;
         } else {
+          pet.nx += (0.5 + Math.cos(animTime + pet.phase) * 0.15 - pet.nx) * 0.08;
+          pet.ny += (0.52 + Math.sin(animTime + pet.phase) * 0.08 - pet.ny) * 0.08;
           pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
         }
       } else if (state.petMotion === 'hand-follow') {
@@ -1573,13 +1619,15 @@
         handsDetector.send({ image: videoEl }).catch(() => { handProcessing = false; });
       }
 
-      // Feed MediaPipe FaceMesh at ~15fps only when head/cheek AR mode is active
+      // Run FaceLandmarker at ~20fps when head/cheek AR mode is active
       if (state.petsOn && (state.petMotion === 'face-head' || state.petMotion === 'face-cheek')) {
-        if (!faceMeshDetector) initFaceTracking();
-        if (faceMeshDetector && !faceProcessing && now - lastFaceTime > 66 && videoEl.readyState >= 2) {
-          faceProcessing = true;
+        if (!faceLandmarker && !faceInitStarted) initFaceTracking();
+        if (faceLandmarker && now - lastFaceTime > 50 && videoEl.readyState >= 2) {
           lastFaceTime = now;
-          faceMeshDetector.send({ image: videoEl }).catch(() => { faceProcessing = false; });
+          try {
+            const res = faceLandmarker.detectForVideo(videoEl, now);
+            processFaceLandmarks(res.faceLandmarks);
+          } catch (_) {}
         }
       }
 
