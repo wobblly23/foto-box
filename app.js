@@ -1142,6 +1142,19 @@
         } else {
           pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
         }
+      } else if (state.petMotion === 'hand-follow') {
+        if (detectedHands.length > 0) {
+          const hand = detectedHands[idx % detectedHands.length];
+          const spread = Math.floor(idx / detectedHands.length) * 0.065;
+          const targetX = hand.x + Math.cos(animTime * 2 + pet.phase) * spread;
+          const targetY = hand.y - 0.04 + Math.sin(animTime * 3 + pet.phase) * 0.025;
+          pet.nx += (Math.max(0.06, Math.min(0.94, targetX)) - pet.nx) * 0.38;
+          pet.ny += (Math.max(0.06, Math.min(0.94, targetY)) - pet.ny) * 0.38;
+          pet.angle = Math.sin(animTime * 4 + pet.phase) * 0.28;
+          pet.scale = 1 + Math.sin(animTime * 5 + pet.phase) * 0.1;
+        } else {
+          pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
+        }
       } else if (state.petMotion === 'top-parade') {
         pet.nx += pet.vx * dt * 1.15;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
@@ -1541,8 +1554,9 @@
     lastFrameTime = now;
 
     if (state.cameraReady) {
-      // Feed MediaPipe Hands at ~16fps
-      if (state.handControlOn && handsDetector && !handProcessing && now - lastHandTime > 60 && videoEl.readyState >= 2) {
+      // Feed MediaPipe Hands at ~16fps (for Hand Frame Control OR Hand-Follow Pets/Stickers)
+      const needHands = state.handControlOn || (state.petsOn && state.petMotion === 'hand-follow');
+      if (needHands && handsDetector && !handProcessing && now - lastHandTime > 60 && videoEl.readyState >= 2) {
         handProcessing = true;
         lastHandTime = now;
         handsDetector.send({ image: videoEl }).catch(() => { handProcessing = false; });
@@ -2608,6 +2622,102 @@
     }
   });
 
+  // Cookie Persistence for Temporary User Settings (7-day expiry)
+  function savePrefsToCookie() {
+    try {
+      const payload = {
+        layout: state.layout,
+        theme: state.theme,
+        filter: state.filter,
+        particle: state.particle,
+        resolution: state.resolution,
+        beautySmooth: state.beautySmooth,
+        beautyBright: state.beautyBright,
+        cameraZoom: state.cameraZoom,
+        ringLight: state.ringLight,
+        rosyGlow: state.rosyGlow,
+        windowStyle: state.windowStyle,
+        windowMode: state.windowMode,
+        windowSpawnMode: state.windowSpawnMode,
+        petMotion: state.petMotion,
+        selectedPets: Array.from(state.selectedPets),
+        caption: state.caption
+      };
+      const encoded = encodeURIComponent(JSON.stringify(payload));
+      document.cookie = `zbox_prefs=${encoded}; max-age=${7 * 86400}; path=/; SameSite=Lax`;
+    } catch (_) {}
+  }
+
+  function loadPrefsFromCookie() {
+    try {
+      const match = document.cookie.split('; ').find(r => r.startsWith('zbox_prefs='));
+      if (!match) return;
+      const data = JSON.parse(decodeURIComponent(match.split('=')[1]));
+      if (data.layout) state.layout = data.layout;
+      if (data.theme) state.theme = data.theme;
+      if (data.filter) state.filter = data.filter;
+      if (data.particle) state.particle = data.particle;
+      if (data.resolution) state.resolution = data.resolution;
+      if (typeof data.beautySmooth === 'number') state.beautySmooth = data.beautySmooth;
+      if (typeof data.beautyBright === 'number') state.beautyBright = data.beautyBright;
+      if (typeof data.cameraZoom === 'number') state.cameraZoom = data.cameraZoom;
+      if (typeof data.ringLight === 'boolean') state.ringLight = data.ringLight;
+      if (typeof data.rosyGlow === 'boolean') state.rosyGlow = data.rosyGlow;
+      if (data.windowStyle) state.windowStyle = data.windowStyle;
+      if (data.windowMode) state.windowMode = data.windowMode;
+      if (data.windowSpawnMode) state.windowSpawnMode = data.windowSpawnMode;
+      if (data.petMotion) state.petMotion = data.petMotion;
+      if (Array.isArray(data.selectedPets) && data.selectedPets.length) {
+        state.selectedPets = new Set(data.selectedPets);
+      }
+      if (typeof data.caption === 'string') state.caption = data.caption;
+
+      // Sync UI controls with restored cookie preferences
+      const syncChip = (sel, attr, val) => {
+        document.querySelectorAll(sel).forEach(el => el.classList.toggle('active', el.dataset[attr] === val));
+      };
+      syncChip('#layoutOptions .choice-chip', 'layout', state.layout);
+      syncChip('#themeOptions .theme-card', 'theme', state.theme);
+      syncChip('#filterOptions .choice-chip', 'filter', state.filter);
+      syncChip('#particleOptions .choice-chip', 'particle', state.particle);
+      syncChip('#windowStyleOptions .choice-chip', 'wstyle', state.windowStyle);
+      syncChip('#windowContentOptions .choice-chip', 'wmode', state.windowMode);
+      syncChip('#windowSpawnOptions .choice-chip', 'wspawn', state.windowSpawnMode);
+      syncChip('#petMotionOptions .choice-chip', 'pmotion', state.petMotion);
+
+      document.querySelectorAll('#tab-pets .pet-chip').forEach(el => {
+        el.classList.toggle('active', state.selectedPets.has(el.dataset.pet));
+      });
+
+      resolutionSelect.value = String(state.resolution);
+      customCaptionInput.value = state.caption;
+      beautySmoothRange.value = String(state.beautySmooth);
+      smoothValLabel.textContent = `${state.beautySmooth}%`;
+      beautyBrightRange.value = String(state.beautyBright);
+      brightValLabel.textContent = `${state.beautyBright}%`;
+      cameraZoomRange.value = String(Math.round(state.cameraZoom * 10));
+      zoomValLabel.textContent = `${state.cameraZoom.toFixed(1)}x`;
+      btnRingLight.classList.toggle('active', state.ringLight);
+      stageFrame.classList.toggle('ring-light-on', state.ringLight);
+      btnRosyGlow.classList.toggle('active', state.rosyGlow);
+      updateActiveThemeBadge();
+    } catch (_) {}
+  }
+
+  const btnResetPrefs = document.getElementById('btnResetPrefs');
+  if (btnResetPrefs) {
+    btnResetPrefs.addEventListener('click', () => {
+      document.cookie = 'zbox_prefs=; max-age=0; path=/; SameSite=Lax';
+      location.reload();
+    });
+  }
+
+  // Save cookie automatically whenever user interacts with controls
+  document.querySelector('.controls-column').addEventListener('click', () => setTimeout(savePrefsToCookie, 50));
+  document.querySelector('.controls-column').addEventListener('input', () => setTimeout(savePrefsToCookie, 150));
+  resolutionSelect.addEventListener('change', savePrefsToCookie);
+
+  loadPrefsFromCookie();
   initFloatingWindows();
   initPetEntities();
   requestAnimationFrame(renderLoop);
