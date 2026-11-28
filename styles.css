@@ -834,6 +834,53 @@ html, body {
   border-color: #ffffff;
 }
 
+/* Retro Cookie Consent Banner */
+.cookie-banner {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 680px;
+  background: var(--paper-card);
+  border: 2.5px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--border);
+  padding: 12px 14px;
+  z-index: 60;
+}
+
+.cookie-banner-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cookie-banner-text {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cookie-banner-text strong {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 0.96rem;
+}
+
+.cookie-banner-text p {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.cookie-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* Toggle Switch */
 .switch {
   position: relative;

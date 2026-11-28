@@ -2622,8 +2622,32 @@
     }
   });
 
-  // Cookie Persistence for Temporary User Settings (7-day expiry)
+  // Cookie Consent & Persistence for Temporary User Settings (7-day expiry)
+  const cookieBanner = document.getElementById('cookieBanner');
+  const btnAcceptCookies = document.getElementById('btnAcceptCookies');
+  const btnDeclineCookies = document.getElementById('btnDeclineCookies');
+  const cookieStatusText = document.getElementById('cookieStatusText');
+
+  function getCookieConsent() {
+    if (document.cookie.split('; ').some(r => r === 'zbox_cookie_consent=accepted')) return 'accepted';
+    if (sessionStorage.getItem('zbox_cookie_consent') === 'declined') return 'declined';
+    return null;
+  }
+
+  function updateCookieStatusUI() {
+    const consent = getCookieConsent();
+    if (!cookieStatusText) return;
+    if (consent === 'accepted') {
+      cookieStatusText.textContent = '🍪 Izin Cookie: Diizinkan (Aktif)';
+    } else if (consent === 'declined') {
+      cookieStatusText.textContent = '🍪 Izin Cookie: Ditolak (Tidak disimpan)';
+    } else {
+      cookieStatusText.textContent = '🍪 Izin Cookie: Menunggu pilihan';
+    }
+  }
+
   function savePrefsToCookie() {
+    if (getCookieConsent() !== 'accepted') return;
     try {
       const payload = {
         layout: state.layout,
@@ -2649,6 +2673,7 @@
   }
 
   function loadPrefsFromCookie() {
+    if (getCookieConsent() !== 'accepted') return;
     try {
       const match = document.cookie.split('; ').find(r => r.startsWith('zbox_prefs='));
       if (!match) return;
@@ -2708,15 +2733,41 @@
   if (btnResetPrefs) {
     btnResetPrefs.addEventListener('click', () => {
       document.cookie = 'zbox_prefs=; max-age=0; path=/; SameSite=Lax';
+      document.cookie = 'zbox_cookie_consent=; max-age=0; path=/; SameSite=Lax';
+      sessionStorage.removeItem('zbox_cookie_consent');
       location.reload();
     });
   }
 
-  // Save cookie automatically whenever user interacts with controls
+  if (btnAcceptCookies) {
+    btnAcceptCookies.addEventListener('click', () => {
+      document.cookie = `zbox_cookie_consent=accepted; max-age=${30 * 86400}; path=/; SameSite=Lax`;
+      sessionStorage.removeItem('zbox_cookie_consent');
+      cookieBanner.classList.add('hidden');
+      savePrefsToCookie();
+      updateCookieStatusUI();
+    });
+  }
+
+  if (btnDeclineCookies) {
+    btnDeclineCookies.addEventListener('click', () => {
+      document.cookie = 'zbox_prefs=; max-age=0; path=/; SameSite=Lax';
+      document.cookie = 'zbox_cookie_consent=; max-age=0; path=/; SameSite=Lax';
+      sessionStorage.setItem('zbox_cookie_consent', 'declined');
+      cookieBanner.classList.add('hidden');
+      updateCookieStatusUI();
+    });
+  }
+
+  // Save cookie automatically whenever user interacts with controls (only if consented)
   document.querySelector('.controls-column').addEventListener('click', () => setTimeout(savePrefsToCookie, 50));
   document.querySelector('.controls-column').addEventListener('input', () => setTimeout(savePrefsToCookie, 150));
   resolutionSelect.addEventListener('change', savePrefsToCookie);
 
+  if (!getCookieConsent() && cookieBanner) {
+    cookieBanner.classList.remove('hidden');
+  }
+  updateCookieStatusUI();
   loadPrefsFromCookie();
   initFloatingWindows();
   initPetEntities();

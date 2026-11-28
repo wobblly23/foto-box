@@ -480,7 +480,7 @@
                 <p class="hint-text">Belum ada hasil foto. Ambil foto dulu ya!</p>
               </div>
               <div class="row-between" style="margin-top:10px;">
-                <span class="hint-text" style="margin:0;">🍪 Pengaturan otomatis tersimpan di Cookie.</span>
+                <span id="cookieStatusText" class="hint-text" style="margin:0;">🍪 Izin Cookie: Menunggu pilihan</span>
                 <button id="btnResetPrefs" class="pill-btn">🗑️ Reset</button>
               </div>
             </div>
@@ -507,6 +507,20 @@
           <button id="btnShareResult" class="secondary-cta">📤 Bagikan (HP/WA)</button>
           <button id="btnRetakeAll" class="ghost-cta">📸 Foto Lagi</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cookie Consent Banner -->
+  <div id="cookieBanner" class="cookie-banner hidden" role="dialog" aria-label="Izin Cookie">
+    <div class="cookie-banner-content">
+      <div class="cookie-banner-text">
+        <strong>🍪 Izin Penyimpanan Cookie</strong>
+        <p>Z-BOX! menggunakan cookie sementara untuk menyimpan tema, filter, dan stiker favoritmu agar tidak hilang saat refresh. Izinkan?</p>
+      </div>
+      <div class="cookie-banner-actions">
+        <button id="btnAcceptCookies" class="primary-cta" style="padding:7px 14px;font-size:0.86rem;">✓ Izinkan</button>
+        <button id="btnDeclineCookies" class="ghost-cta" style="padding:7px 12px;font-size:0.84rem;">✕ Tolak</button>
       </div>
     </div>
   </div>
