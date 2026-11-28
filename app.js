@@ -1600,6 +1600,96 @@
         const bw = (Math.abs(Math.sin(bx * 12)) > 0.4 ? 0.09 : 0.04) * r;
         c.fillRect(bx, -r * 0.35, bw, r * 0.7);
       }
+    } else if (kind === 'waxseal') {
+      c.shadowColor = 'rgba(0,0,0,0.4)';
+      c.shadowBlur = r * 0.25;
+      c.fillStyle = col;
+      c.beginPath();
+      for (let i = 0; i < 14; i++) {
+        const a = (i * Math.PI * 2) / 14;
+        const rr = r * (0.88 + Math.sin(i * 3) * 0.1);
+        c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      c.closePath();
+      c.fill();
+      c.shadowColor = 'transparent';
+      c.strokeStyle = 'rgba(255,255,255,0.28)';
+      c.lineWidth = Math.max(1.5, r * 0.08);
+      c.beginPath();
+      c.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      c.stroke();
+    } else if (kind === 'binderclip') {
+      c.strokeStyle = '#d4d4d8';
+      c.lineWidth = Math.max(2, r * 0.1);
+      c.beginPath();
+      c.arc(0, -r * 0.55, r * 0.35, Math.PI, 0);
+      c.stroke();
+      c.fillStyle = col;
+      c.fillRect(-r * 0.65, -r * 0.25, r * 1.3, r * 0.75);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillRect(-r * 0.65, -r * 0.25, r * 1.3, r * 0.18);
+    } else if (kind === 'butterfly') {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(-r * 0.35, -r * 0.18, r * 0.46, r * 0.34, -0.4, 0, Math.PI * 2);
+      c.ellipse(r * 0.35, -r * 0.18, r * 0.46, r * 0.34, 0.4, 0, Math.PI * 2);
+      c.ellipse(-r * 0.28, r * 0.24, r * 0.34, r * 0.24, 0.4, 0, Math.PI * 2);
+      c.ellipse(r * 0.28, r * 0.24, r * 0.34, r * 0.24, -0.4, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#d97706';
+      c.fillRect(-r * 0.06, -r * 0.35, r * 0.12, r * 0.7);
+    } else if (kind === 'washitape') {
+      c.fillStyle = col;
+      c.globalAlpha = 0.85;
+      c.fillRect(-r * 1.1, -r * 0.3, r * 2.2, r * 0.6);
+      c.globalAlpha = 1;
+    } else if (kind === 'cake') {
+      c.strokeStyle = col;
+      c.lineWidth = Math.max(1.5, r * 0.09);
+      c.strokeRect(-r * 0.6, 0, r * 1.2, r * 0.55);
+      c.strokeRect(-r * 0.4, -r * 0.42, r * 0.8, r * 0.42);
+      c.beginPath();
+      c.moveTo(0, -r * 0.42);
+      c.lineTo(0, -r * 0.75);
+      c.stroke();
+      c.fillStyle = '#fde047';
+      c.beginPath();
+      c.arc(0, -r * 0.86, r * 0.12, 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 'rose') {
+      c.strokeStyle = '#3f6212';
+      c.lineWidth = Math.max(2, r * 0.1);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, r * 1.1);
+      c.stroke();
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(0, -r * 0.15, r * 0.48, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      c.beginPath();
+      c.arc(r * 0.1, -r * 0.2, r * 0.22, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function drawSerratedStampCard(c, x, y, w, h, tooth, fillCol) {
+    c.save();
+    c.fillStyle = fillCol;
+    c.fillRect(x, y, w, h);
+    for (let sx = x; sx <= x + w; sx += tooth * 2) {
+      c.beginPath();
+      c.arc(sx, y, tooth * 0.55, 0, Math.PI * 2);
+      c.arc(sx, y + h, tooth * 0.55, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (let sy = y; sy <= y + h; sy += tooth * 2) {
+      c.beginPath();
+      c.arc(x, sy, tooth * 0.55, 0, Math.PI * 2);
+      c.arc(x + w, sy, tooth * 0.55, 0, Math.PI * 2);
+      c.fill();
     }
     c.restore();
   }
@@ -1828,6 +1918,71 @@
         drawVectorOrnament(stripCtx, 'heart', padX * 0.46, ly, 16 * s, '#e11d48');
         drawVectorOrnament(stripCtx, 'heart', totalW - padX * 0.46, ly + 45 * s, 16 * s, '#fb7185');
       }
+    } else if (t === 'stamp-navy') {
+      stripCtx.fillStyle = '#122b52';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      drawSerratedStampCard(stripCtx, 22 * s, 22 * s, totalW - 44 * s, totalH - 44 * s, 10 * s, '#f8fafc');
+      drawVectorOrnament(stripCtx, 'barcode', totalW / 2, totalH - footerH * 0.36, 56 * s);
+    } else if (t === 'stamp-burgundy') {
+      stripCtx.fillStyle = '#e7d8c3';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      drawSerratedStampCard(stripCtx, 22 * s, 22 * s, totalW - 44 * s, totalH - 44 * s, 10 * s, '#73292d');
+      drawVectorOrnament(stripCtx, 'waxseal', 56 * s, 54 * s, 32 * s, '#991b1b');
+      drawVectorOrnament(stripCtx, 'rose', totalW - 42 * s, totalH - 85 * s, 28 * s, '#b91c1c');
+      drawVectorOrnament(stripCtx, 'barcode', totalW / 2, totalH - footerH * 0.36, 56 * s);
+    } else if (t === 'stamp-clip') {
+      stripCtx.fillStyle = '#6e272b';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      drawSerratedStampCard(stripCtx, 26 * s, 28 * s, totalW - 52 * s, totalH - 54 * s, 10 * s, '#fffdf7');
+      drawVectorOrnament(stripCtx, 'binderclip', totalW / 2, 26 * s, 32 * s, '#18181b');
+      drawVectorOrnament(stripCtx, 'waxseal', totalW - 56 * s, totalH - 56 * s, 32 * s, '#7f1d1d');
+    } else if (t === 'floral-blush') {
+      stripCtx.fillStyle = '#f4cbc6';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      for (let fx = 60 * s; fx < totalW - 40 * s; fx += 72 * s) {
+        drawVectorOrnament(stripCtx, 'sakura', fx, 28 * s, 20 * s, '#fffdf7');
+        drawVectorOrnament(stripCtx, 'sakura', fx, totalH - 28 * s, 20 * s, '#fffdf7');
+      }
+      drawVectorOrnament(stripCtx, 'butterfly', totalW - 54 * s, headerH + 60 * s, 28 * s, '#fde2e4');
+      drawVectorOrnament(stripCtx, 'butterfly', 54 * s, totalH - footerH - 60 * s, 28 * s, '#fde2e4');
+    } else if (t === 'lace-linen') {
+      stripCtx.fillStyle = '#4d1f1d';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.fillStyle = '#fffdf7';
+      stripCtx.fillRect(34 * s, 24 * s, totalW - 68 * s, totalH - 48 * s);
+      stripCtx.fillStyle = 'rgba(255, 253, 247, 0.85)';
+      for (let ly = 34 * s; ly < totalH - 34 * s; ly += 24 * s) {
+        stripCtx.beginPath();
+        stripCtx.arc(32 * s, ly, 10 * s, 0, Math.PI * 2);
+        stripCtx.arc(totalW - 32 * s, ly, 10 * s, 0, Math.PI * 2);
+        stripCtx.fill();
+      }
+    } else if (t === 'scrapbook-tape') {
+      stripCtx.fillStyle = '#64171c';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      drawVectorOrnament(stripCtx, 'binderclip', padX + 40 * s, 24 * s, 28 * s, '#e6c67e');
+      drawVectorOrnament(stripCtx, 'washitape', totalW - 44 * s, headerH + 40 * s, 24 * s, '#e6c67e');
+      drawVectorOrnament(stripCtx, 'rose', 44 * s, totalH - 95 * s, 26 * s, '#dc2626');
+      drawVectorOrnament(stripCtx, 'heart', totalW - 50 * s, 60 * s, 16 * s, '#fffdf7');
+    } else if (t === 'denim-film') {
+      stripCtx.fillStyle = '#ebe5d5';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.fillStyle = '#4f6d9a';
+      stripCtx.beginPath();
+      stripCtx.moveTo(0, totalH * 0.25);
+      stripCtx.lineTo(totalW, totalH * 0.18);
+      stripCtx.lineTo(totalW, totalH * 0.72);
+      stripCtx.lineTo(0, totalH * 0.8);
+      stripCtx.closePath();
+      stripCtx.fill();
+      drawVectorOrnament(stripCtx, 'sakura', totalW - 55 * s, 56 * s, 26 * s, '#1d4ed8');
+      drawVectorOrnament(stripCtx, 'sakura', 55 * s, totalH - 56 * s, 28 * s, '#1e40af');
+    } else if (t === 'birthday-wine') {
+      stripCtx.fillStyle = '#4e1318';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.fillStyle = '#f4f1ea';
+      stripCtx.fillRect(28 * s, 24 * s, totalW - 56 * s, totalH - 48 * s);
+      drawVectorOrnament(stripCtx, 'cake', totalW - 56 * s, totalH - 56 * s, 24 * s, '#ffffff');
     } else {
       stripCtx.fillStyle = '#18181b';
       stripCtx.fillRect(0, 0, totalW, totalH);
@@ -1842,12 +1997,15 @@
     const dateStr = new Date().toLocaleDateString('id-ID', {
       day: '2-digit', month: 'short', year: 'numeric'
     });
-    const isDark = (t === 'tokicam-blue' || t === 'tokicam-maroon' || t === 'arcade-neon' || t === 'film-35mm' || t === 'magazine-cover');
+    const isDark = (
+      t === 'tokicam-blue' || t === 'tokicam-maroon' || t === 'arcade-neon' ||
+      t === 'film-35mm' || t === 'magazine-cover' || t === 'stamp-burgundy' || t === 'scrapbook-tape'
+    );
     stripCtx.fillStyle = isDark ? '#ffffff' : '#18181b';
     stripCtx.textBaseline = 'middle';
 
     const titleFontSize = Math.round(36 * s);
-    stripCtx.font = (t === 'zine-news' || t === 'magazine-cover')
+    stripCtx.font = (t === 'zine-news' || t === 'magazine-cover' || t === 'stamp-navy' || t === 'stamp-burgundy' || t === 'stamp-clip')
       ? `900 ${titleFontSize}px "Playfair Display", Georgia, serif`
       : `700 ${titleFontSize}px "Fredoka", sans-serif`;
     stripCtx.textAlign = 'left';
@@ -1864,6 +2022,12 @@
     else if (t === 'magazine-cover') brandTitle = 'VOGUE BESTIE';
     else if (t === 'balloon-party') brandTitle = 'PARTY TIME!';
     else if (t === 'love-xoxo') brandTitle = 'XOXO LOVE';
+    else if (t === 'stamp-navy' || t === 'stamp-burgundy' || t === 'stamp-clip') brandTitle = 'PHOTO BOOTH';
+    else if (t === 'floral-blush') brandTitle = 'Enjoy Life';
+    else if (t === 'lace-linen') brandTitle = 'july.';
+    else if (t === 'scrapbook-tape') brandTitle = 'our memories';
+    else if (t === 'denim-film') brandTitle = 'TX 5063 FILM';
+    else if (t === 'birthday-wine') brandTitle = 'happy birthday!';
     stripCtx.fillText(brandTitle, padX, headerH / 2 + 4 * s);
 
     stripCtx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
