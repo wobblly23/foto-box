@@ -66,7 +66,7 @@
     floatingWindowsOn: true,
     windowSpawnMode: 'hand-create', // hand-create | always
     windowStyle: 'win98', // win98, aqua, kawaii, mart, polaroid, cyber
-    windowMode: 'mixed', // mixed, live, memory
+    windowMode: 'glass', // glass, mixed, live, memory
     windowCount: 2,
     windowMotion: 'float-spin', // float-spin, spin-fast, gentle
 
@@ -377,167 +377,72 @@
 
     let ix, iy, iw, ih;
 
-    if (style === 'polaroid') {
-      const padSide = 10;
-      const padTop = 10;
-      const padBot = Math.max(26, wh * 0.2);
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.strokeStyle = '#0f172a';
-      targetCtx.lineWidth = 2;
-      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+    const barH = Math.max(15, Math.round(wh * 0.12));
+    const isGlassMode =
+      state.windowMode === 'glass' ||
+      (state.windowMode === 'mixed' && state.capturedShots.length === 0);
 
-      // Cute washi tape on top
-      targetCtx.fillStyle = 'rgba(255, 158, 187, 0.85)';
-      targetCtx.fillRect(-ww * 0.18, -wh / 2 - 7, ww * 0.36, 14);
+    // Outer frame & titlebar (thin, crisp, translucent-friendly like TokiCam!)
+    let borderCol = '#3b82f6';
+    let barStart = '#0a4da2';
+    let barEnd = '#60a5fa';
+    let titleLabel = win.title.slice(0, 17);
+    let rightBtns = '_ □ ×';
 
-      ix = -ww / 2 + padSide;
-      iy = -wh / 2 + padTop;
-      iw = ww - padSide * 2;
-      ih = wh - padTop - padBot;
-
-      targetCtx.fillStyle = '#0f172a';
-      targetCtx.font = `bold ${Math.max(10, Math.round(padBot * 0.48))}px "Fredoka", sans-serif`;
-      targetCtx.textAlign = 'center';
-      targetCtx.textBaseline = 'middle';
-      targetCtx.fillText('✨ bestie snap!', 0, wh / 2 - padBot / 2);
-    } else if (style === 'kawaii') {
-      const barH = Math.max(20, Math.round(wh * 0.16));
-      targetCtx.fillStyle = '#fdf2f8';
-      targetCtx.beginPath();
-      targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, 14);
-      targetCtx.fill();
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.lineWidth = 3;
-      targetCtx.strokeStyle = '#ec4899';
-      targetCtx.stroke();
-
-      targetCtx.fillStyle = '#f472b6';
-      targetCtx.beginPath();
-      targetCtx.roundRect(-ww / 2, -wh / 2, ww, barH, [14, 14, 0, 0]);
-      targetCtx.fill();
-
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.55))}px "Fredoka", sans-serif`;
-      targetCtx.textAlign = 'left';
-      targetCtx.textBaseline = 'middle';
-      targetCtx.fillText('🎀 kawaii_cam.exe', -ww / 2 + 10, -wh / 2 + barH / 2);
-      targetCtx.textAlign = 'right';
-      targetCtx.fillText('♡ ★ ×', ww / 2 - 10, -wh / 2 + barH / 2);
-
-      ix = -ww / 2 + 6;
-      iy = -wh / 2 + barH + 5;
-      iw = ww - 12;
-      ih = wh - barH - 11;
+    if (style === 'kawaii') {
+      borderCol = '#f472b6'; barStart = '#ec4899'; barEnd = '#f9a8d4';
+      titleLabel = '♡ kawaii_cam.exe'; rightBtns = '♡ ★ ×';
     } else if (style === 'mart') {
-      const barH = Math.max(20, Math.round(wh * 0.16));
-      targetCtx.fillStyle = '#fffbeb';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.lineWidth = 2.5;
-      targetCtx.strokeStyle = '#0f172a';
-      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
-
-      targetCtx.fillStyle = '#e11d48';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.55))}px "JetBrains Mono", monospace`;
-      targetCtx.textAlign = 'left';
-      targetCtx.textBaseline = 'middle';
-      targetCtx.fillText('🛒 TokiMart', -ww / 2 + 8, -wh / 2 + barH / 2);
-      targetCtx.fillStyle = '#fef08a';
-      targetCtx.textAlign = 'right';
-      targetCtx.fillText(PRICE_TAGS[win.id % PRICE_TAGS.length], ww / 2 - 8, -wh / 2 + barH / 2);
-
-      ix = -ww / 2 + 5;
-      iy = -wh / 2 + barH + 5;
-      iw = ww - 10;
-      ih = wh - barH - 10;
+      borderCol = '#facc15'; barStart = '#dc2626'; barEnd = '#f97316';
+      titleLabel = 'TokiMart'; rightBtns = PRICE_TAGS[win.id % PRICE_TAGS.length];
     } else if (style === 'cyber') {
-      targetCtx.fillStyle = '#090d16';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.lineWidth = 2.5;
-      targetCtx.strokeStyle = '#00f5d4';
-      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
-
-      const barH = Math.max(18, Math.round(wh * 0.14));
-      targetCtx.fillStyle = '#7c3aed';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
-      targetCtx.fillStyle = '#00f5d4';
-      targetCtx.font = `bold ${Math.max(9, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
-      targetCtx.textAlign = 'left';
-      targetCtx.textBaseline = 'middle';
-      targetCtx.fillText('REC ● CAM_0' + (win.id + 1), -ww / 2 + 8, -wh / 2 + barH / 2);
-
-      ix = -ww / 2 + 5;
-      iy = -wh / 2 + barH + 5;
-      iw = ww - 10;
-      ih = wh - barH - 10;
+      borderCol = '#00f5d4'; barStart = '#4c1d95'; barEnd = '#06b6d4';
+      titleLabel = 'REC ● CAM_0' + (win.id + 1); rightBtns = '◈ ×';
     } else if (style === 'aqua') {
-      const barH = Math.max(20, Math.round(wh * 0.16));
-      targetCtx.fillStyle = 'rgba(240, 249, 255, 0.94)';
-      targetCtx.beginPath();
-      targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, 12);
-      targetCtx.fill();
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.lineWidth = 2;
-      targetCtx.strokeStyle = '#0284c7';
-      targetCtx.stroke();
-
-      const g = targetCtx.createLinearGradient(0, -wh / 2, 0, -wh / 2 + barH);
-      g.addColorStop(0, '#bae6fd');
-      g.addColorStop(1, '#38bdf8');
-      targetCtx.fillStyle = g;
-      targetCtx.beginPath();
-      targetCtx.roundRect(-ww / 2, -wh / 2, ww, barH, [12, 12, 0, 0]);
-      targetCtx.fill();
-
-      // Traffic light dots
-      const dots = ['#ef4444', '#facc15', '#22c55e'];
-      dots.forEach((col, i) => {
-        targetCtx.fillStyle = col;
-        targetCtx.beginPath();
-        targetCtx.arc(-ww / 2 + 12 + i * 12, -wh / 2 + barH / 2, 4, 0, Math.PI * 2);
-        targetCtx.fill();
-      });
-
-      ix = -ww / 2 + 6;
-      iy = -wh / 2 + barH + 5;
-      iw = ww - 12;
-      ih = wh - barH - 11;
-    } else {
-      // win98 classic
-      const barH = Math.max(18, Math.round(wh * 0.16));
-      targetCtx.fillStyle = '#e2e8f0';
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
-      targetCtx.shadowColor = 'transparent';
-      targetCtx.lineWidth = 2.5;
-      targetCtx.strokeStyle = '#0f172a';
-      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
-
-      const grad = targetCtx.createLinearGradient(-ww / 2, 0, ww / 2, 0);
-      grad.addColorStop(0, '#0a4da2');
-      grad.addColorStop(1, '#3b9eff');
-      targetCtx.fillStyle = grad;
-      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
-
-      targetCtx.fillStyle = '#ffffff';
-      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
-      targetCtx.textBaseline = 'middle';
-      targetCtx.textAlign = 'left';
-      targetCtx.fillText(win.title.slice(0, 17), -ww / 2 + 6, -wh / 2 + barH / 2);
-      targetCtx.textAlign = 'right';
-      targetCtx.fillText('_ □ ×', ww / 2 - 6, -wh / 2 + barH / 2);
-
-      ix = -ww / 2 + 4;
-      iy = -wh / 2 + barH + 4;
-      ih = wh - barH - 8;
-      iw = ww - 8;
+      borderCol = '#38bdf8'; barStart = '#0284c7'; barEnd = '#7dd3fc';
+      titleLabel = 'aqua_frame.mov'; rightBtns = '● ● ●';
+    } else if (style === 'polaroid') {
+      borderCol = '#ffffff'; barStart = '#ffffff'; barEnd = '#f1f5f9';
+      titleLabel = '✨ bestie snap'; rightBtns = '♡';
     }
 
-    // Inner photo/video content
+    // Frame outer border (hollow / thin so it never looks clunky)
+    const frameThick = Math.max(4, Math.round(ww * 0.022));
+    ix = -ww / 2 + frameThick;
+    iy = -wh / 2 + barH;
+    iw = ww - frameThick * 2;
+    ih = wh - barH - frameThick;
+
+    // Draw thin frame body (border only, leaving center clear for glass/content)
+    targetCtx.fillStyle = style === 'polaroid' ? '#ffffff' : 'rgba(226, 232, 240, 0.88)';
+    // Top bar
+    const grad = targetCtx.createLinearGradient(-ww / 2, 0, ww / 2, 0);
+    grad.addColorStop(0, barStart);
+    grad.addColorStop(1, barEnd);
+    targetCtx.fillStyle = grad;
+    targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
+
+    // Left, Right, Bottom thin edges
+    targetCtx.fillStyle = borderCol;
+    targetCtx.fillRect(-ww / 2, -wh / 2 + barH, frameThick, wh - barH);
+    targetCtx.fillRect(ww / 2 - frameThick, -wh / 2 + barH, frameThick, wh - barH);
+    targetCtx.fillRect(-ww / 2, wh / 2 - frameThick, ww, frameThick);
+
+    targetCtx.shadowColor = 'transparent';
+    targetCtx.lineWidth = 1.5;
+    targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+    targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+
+    // Titlebar text
+    targetCtx.fillStyle = style === 'polaroid' ? '#0f172a' : '#ffffff';
+    targetCtx.font = `bold ${Math.max(9, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
+    targetCtx.textBaseline = 'middle';
+    targetCtx.textAlign = 'left';
+    targetCtx.fillText(titleLabel, -ww / 2 + 6, -wh / 2 + barH / 2);
+    targetCtx.textAlign = 'right';
+    targetCtx.fillText(rightBtns, ww / 2 - 6, -wh / 2 + barH / 2);
+
+    // Inner content area
     targetCtx.save();
     targetCtx.beginPath();
     targetCtx.rect(ix, iy, iw, ih);
@@ -549,15 +454,32 @@
 
     if (useMemory) {
       const shotIdx = state.capturedShots.length - 1 - (win.id % state.capturedShots.length);
+      targetCtx.globalAlpha = 0.92;
       targetCtx.drawImage(state.capturedShots[shotIdx], ix, iy, iw, ih);
+    } else if (isGlassMode) {
+      // Translucent glass pane — see your face & hands right through it like in the video!
+      targetCtx.fillStyle = style === 'kawaii'
+        ? 'rgba(244, 114, 182, 0.12)'
+        : style === 'mart'
+          ? 'rgba(251, 146, 60, 0.14)'
+          : 'rgba(186, 230, 253, 0.14)';
+      targetCtx.fillRect(ix, iy, iw, ih);
+
+      // Glossy diagonal glass reflection
+      const sheen = targetCtx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+      sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+      sheen.addColorStop(1, 'rgba(255, 255, 255, 0.18)');
+      targetCtx.fillStyle = sheen;
+      targetCtx.fillRect(ix, iy, iw, ih);
     } else {
       targetCtx.translate(ix, iy);
       drawVideoCover(targetCtx, iw, ih, 1.32, win.cropOffsetX, win.cropOffsetY);
     }
     targetCtx.restore();
 
-    targetCtx.strokeStyle = style === 'cyber' ? '#00f5d4' : '#0f172a';
-    targetCtx.lineWidth = 1.5;
+    targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    targetCtx.lineWidth = 1.2;
     targetCtx.strokeRect(ix, iy, iw, ih);
     targetCtx.restore();
   }
@@ -1160,15 +1082,31 @@
       for (let gy = 0; gy < totalH; gy += 28) {
         stripCtx.beginPath(); stripCtx.moveTo(0, gy); stripCtx.lineTo(totalW, gy); stripCtx.stroke();
       }
-    } else if (t === 'tokimart') {
-      stripCtx.fillStyle = '#faf8f2';
+    } else if (t === 'tokicam-maroon') {
+      stripCtx.fillStyle = '#842525';
       stripCtx.fillRect(0, 0, totalW, totalH);
-      const stripeW = 36;
-      for (let sx = 0; sx < totalW; sx += stripeW * 2) {
-        stripCtx.fillStyle = '#e11d48';
-        stripCtx.fillRect(sx, 0, stripeW, 20);
+    } else if (t === 'tokimart') {
+      // Pixel-art Konbini shelf background like TokiMart!
+      stripCtx.fillStyle = '#fef3c7';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      const shelfColors = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#ec4899', '#a855f7'];
+      for (let sy = 80; sy < totalH - 60; sy += 135) {
+        stripCtx.fillStyle = '#e5e7eb';
+        stripCtx.fillRect(0, sy, totalW, 10);
+        stripCtx.fillStyle = '#9ca3af';
+        stripCtx.fillRect(0, sy + 10, totalW, 4);
+        for (let sx = 12; sx < totalW - 20; sx += 34) {
+          stripCtx.fillStyle = shelfColors[(sx + sy) % shelfColors.length];
+          stripCtx.fillRect(sx, sy - 26, 22, 26);
+          stripCtx.fillStyle = 'rgba(255,255,255,0.45)';
+          stripCtx.fillRect(sx + 4, sy - 22, 14, 6);
+        }
       }
-      stripCtx.fillStyle = '#e11d48';
+      // Top yellow/red awning
+      stripCtx.fillStyle = '#fde047';
+      stripCtx.fillRect(0, 0, totalW, 24);
+      stripCtx.fillStyle = '#dc2626';
+      stripCtx.fillRect(0, 24, totalW, 8);
       stripCtx.fillRect(0, totalH - 14, totalW, 14);
     } else if (t === 'yellow-pop') {
       stripCtx.fillStyle = '#ffd43b';
@@ -1254,7 +1192,7 @@
     const dateStr = new Date().toLocaleDateString('id-ID', {
       day: '2-digit', month: 'short', year: 'numeric'
     });
-    const isDark = (t === 'tokicam-blue' || t === 'arcade-neon' || t === 'film-35mm');
+    const isDark = (t === 'tokicam-blue' || t === 'tokicam-maroon' || t === 'arcade-neon' || t === 'film-35mm');
     stripCtx.fillStyle = isDark ? '#ffffff' : '#0f172a';
     stripCtx.textBaseline = 'middle';
 
