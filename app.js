@@ -208,11 +208,11 @@
     setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 220);
   }
 
-  // FaceMesh AR Tracking State (for Head-Top & Cheek-Stick stickers/pets!)
+  // FaceMesh AR Tracking State (Duo / Multi-Person up to 2 faces!)
   let faceMeshDetector = null;
   let faceProcessing = false;
   let lastFaceTime = 0;
-  let detectedFace = null;
+  let detectedFaces = [];
 
   function initFaceTracking() {
     if (typeof window.FaceMesh === 'undefined' || faceMeshDetector) return;
@@ -221,7 +221,7 @@
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
       });
       faceMeshDetector.setOptions({
-        maxNumFaces: 1,
+        maxNumFaces: 2,
         refineLandmarks: false,
         minDetectionConfidence: 0.55,
         minTrackingConfidence: 0.55
@@ -230,39 +230,40 @@
         faceProcessing = false;
         const faces = results.multiFaceLandmarks || [];
         if (!faces.length) {
-          detectedFace = null;
+          detectedFaces = [];
           return;
         }
-        const lm = faces[0];
         const mx = (x) => (state.mirrored ? 1 - x : x);
-        const forehead = lm[10];
-        const chin = lm[152];
-        const lEye = lm[33];
-        const rEye = lm[263];
-        const lCheek = lm[205];
-        const rCheek = lm[425];
+        detectedFaces = faces.map((lm) => {
+          const forehead = lm[10];
+          const chin = lm[152];
+          const lEye = lm[33];
+          const rEye = lm[263];
+          const lCheek = lm[205];
+          const rCheek = lm[425];
 
-        const fx1 = mx(lEye.x), fy1 = lEye.y;
-        const fx2 = mx(rEye.x), fy2 = rEye.y;
-        const dx = fx2 - fx1;
-        const dy = fy2 - fy1;
-        let ang = Math.atan2(dy, dx);
-        if (ang > Math.PI / 2) ang -= Math.PI;
-        if (ang < -Math.PI / 2) ang += Math.PI;
+          const fx1 = mx(lEye.x), fy1 = lEye.y;
+          const fx2 = mx(rEye.x), fy2 = rEye.y;
+          const dx = fx2 - fx1;
+          const dy = fy2 - fy1;
+          let ang = Math.atan2(dy, dx);
+          if (ang > Math.PI / 2) ang -= Math.PI;
+          if (ang < -Math.PI / 2) ang += Math.PI;
 
-        const eyeDist = Math.hypot(dx, dy);
-        const faceH = Math.hypot(mx(chin.x) - mx(forehead.x), chin.y - forehead.y);
+          const eyeDist = Math.hypot(dx, dy);
+          const faceH = Math.hypot(mx(chin.x) - mx(forehead.x), chin.y - forehead.y);
 
-        detectedFace = {
-          headX: mx(forehead.x) + Math.sin(ang) * faceH * 0.24,
-          headY: forehead.y - Math.cos(ang) * faceH * 0.24,
-          leftCheekX: mx(lCheek.x),
-          leftCheekY: lCheek.y,
-          rightCheekX: mx(rCheek.x),
-          rightCheekY: rCheek.y,
-          angle: ang,
-          scale: Math.max(0.65, Math.min(1.6, eyeDist * 5.2))
-        };
+          return {
+            headX: mx(forehead.x) + Math.sin(ang) * faceH * 0.24,
+            headY: forehead.y - Math.cos(ang) * faceH * 0.24,
+            leftCheekX: mx(lCheek.x),
+            leftCheekY: lCheek.y,
+            rightCheekX: mx(rCheek.x),
+            rightCheekY: rCheek.y,
+            angle: ang,
+            scale: Math.max(0.65, Math.min(1.6, eyeDist * 5.2))
+          };
+        }).sort((a, b) => a.headX - b.headX);
       });
     } catch (e) {
       console.warn('FaceMesh init failed:', e);
@@ -280,7 +281,7 @@
         locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
       });
       handsDetector.setOptions({
-        maxNumHands: 2,
+        maxNumHands: 4, // Supports 2 people (up to 4 hands simultaneously!)
         modelComplexity: 0, // Fast on mobile HP & laptop
         minDetectionConfidence: 0.6,
         minTrackingConfidence: 0.55
@@ -479,12 +480,12 @@
     }
     targetCtx.restore();
 
-    // Optional Rosy Cheek / Warm Beauty Glow
+    // Optional Rosy Cheek / Warm Beauty Glow (wide duo-friendly coverage for 2 people!)
     if (state.rosyGlow) {
       targetCtx.save();
-      const rg = targetCtx.createRadialGradient(w * 0.5, h * 0.48, w * 0.08, w * 0.5, h * 0.48, w * 0.62);
+      const rg = targetCtx.createRadialGradient(w * 0.5, h * 0.5, w * 0.1, w * 0.5, h * 0.5, w * 0.85);
       rg.addColorStop(0, 'rgba(255, 165, 190, 0.16)');
-      rg.addColorStop(1, 'rgba(255, 165, 190, 0)');
+      rg.addColorStop(1, 'rgba(255, 165, 190, 0.04)');
       targetCtx.fillStyle = rg;
       targetCtx.fillRect(0, 0, w, h);
       targetCtx.restore();
@@ -1043,18 +1044,28 @@
       }
     }
 
-    // Apply Hand Tracking Control to Always-Floating Windows!
+    // Apply Hand Tracking Control to Always-Floating Windows (Supports 2 People / up to 4 Hands!)
     if (state.handControlOn && state.floatingWindowsOn && state.windowSpawnMode === 'always' && floatingWindows.length > 0 && detectedHands.length > 0) {
-      if (detectedHands.length >= 2) {
-        // Two-hand hold, tilt & resize on first floating window!
-        const h1 = detectedHands[0];
-        const h2 = detectedHands[1];
-        const win = floatingWindows[0];
-        const midX = (h1.palmX + h2.palmX) / 2;
-        const midY = (h1.palmY + h2.palmY) / 2;
-        const dx = h2.palmX - h1.palmX;
-        const dy = h2.palmY - h1.palmY;
-        const dist = Math.hypot(dx, dy);
+      const sortedHands = [...detectedHands].sort((a, b) => a.palmX - b.palmX);
+      if (sortedHands.length >= 4 && floatingWindows.length >= 2) {
+        // Two people each holding a floating window with 2 hands!
+        [[0, 1, 0], [2, 3, 1]].forEach(([i1, i2, wIdx]) => {
+          const h1 = sortedHands[i1], h2 = sortedHands[i2], win = floatingWindows[wIdx];
+          const midX = (h1.palmX + h2.palmX) / 2, midY = (h1.palmY + h2.palmY) / 2;
+          const dx = h2.palmX - h1.palmX, dy = h2.palmY - h1.palmY;
+          let ang = Math.atan2(dy, dx);
+          if (ang > Math.PI / 2) ang -= Math.PI;
+          if (ang < -Math.PI / 2) ang += Math.PI;
+          win.nx += (midX - win.nx) * 0.35;
+          win.ny += (midY - win.ny) * 0.35;
+          win.angle += (ang - win.angle) * 0.3;
+          win.scale += (Math.max(0.7, Math.min(1.65, Math.hypot(dx, dy) * 2.3)) - (win.scale || 1)) * 0.25;
+          win.handControlled = true;
+        });
+      } else if (sortedHands.length >= 2) {
+        const h1 = sortedHands[0], h2 = sortedHands[1], win = floatingWindows[0];
+        const midX = (h1.palmX + h2.palmX) / 2, midY = (h1.palmY + h2.palmY) / 2;
+        const dx = h2.palmX - h1.palmX, dy = h2.palmY - h1.palmY;
         let ang = Math.atan2(dy, dx);
         if (ang > Math.PI / 2) ang -= Math.PI;
         if (ang < -Math.PI / 2) ang += Math.PI;
@@ -1062,20 +1073,15 @@
         win.nx += (midX - win.nx) * 0.35;
         win.ny += (midY - win.ny) * 0.35;
         win.angle += (ang - win.angle) * 0.3;
-        const targetScale = Math.max(0.7, Math.min(1.65, dist * 2.3));
+        const targetScale = Math.max(0.7, Math.min(1.65, Math.hypot(dx, dy) * 2.3));
         win.scale += (targetScale - (win.scale || 1)) * 0.25;
         win.handControlled = true;
       } else {
-        // One-hand grab / move nearest floating window
-        const h = detectedHands[0];
-        let nearest = floatingWindows[0];
-        let bestDist = Infinity;
+        const h = sortedHands[0];
+        let nearest = floatingWindows[0], bestDist = Infinity;
         for (const w of floatingWindows) {
           const d = Math.hypot(h.x - w.nx, h.y - w.ny);
-          if (d < bestDist) {
-            bestDist = d;
-            nearest = w;
-          }
+          if (d < bestDist) { bestDist = d; nearest = w; }
         }
         if (bestDist < 0.38 || h.pinch) {
           nearest.nx += (h.x - nearest.nx) * 0.32;
@@ -1117,28 +1123,33 @@
       pet.scaleY = 1;
 
       if (state.petMotion === 'face-head') {
-        if (detectedFace) {
-          const spread = (idx - (petEntities.length - 1) / 2) * 0.085 * detectedFace.scale;
-          const targetX = detectedFace.headX + Math.cos(detectedFace.angle) * spread;
-          const targetY = detectedFace.headY + Math.sin(detectedFace.angle) * spread - Math.abs(Math.sin(animTime * 3 + pet.phase)) * 0.015;
+        if (detectedFaces.length > 0) {
+          const face = detectedFaces[idx % detectedFaces.length];
+          const perFaceIdx = Math.floor(idx / detectedFaces.length);
+          const countOnFace = Math.ceil((petEntities.length - (idx % detectedFaces.length)) / detectedFaces.length);
+          const spread = (perFaceIdx - (countOnFace - 1) / 2) * 0.08 * face.scale;
+          const targetX = face.headX + Math.cos(face.angle) * spread;
+          const targetY = face.headY + Math.sin(face.angle) * spread - Math.abs(Math.sin(animTime * 3 + pet.phase)) * 0.015;
           pet.nx += (Math.max(0.06, Math.min(0.94, targetX)) - pet.nx) * 0.35;
           pet.ny += (Math.max(0.06, Math.min(0.94, targetY)) - pet.ny) * 0.35;
-          pet.angle += (detectedFace.angle - pet.angle) * 0.35;
-          pet.scale = detectedFace.scale * 0.92;
+          pet.angle += (face.angle - pet.angle) * 0.35;
+          pet.scale = face.scale * 0.9;
         } else {
           pet.ny = 0.14 + Math.sin(animTime * 3 + pet.phase) * 0.03;
           pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
         }
       } else if (state.petMotion === 'face-cheek') {
-        if (detectedFace) {
-          const onLeft = idx % 2 === 0;
-          const baseX = onLeft ? detectedFace.leftCheekX : detectedFace.rightCheekX;
-          const baseY = onLeft ? detectedFace.leftCheekY : detectedFace.rightCheekY;
-          const offset = Math.floor(idx / 2) * 0.035;
+        if (detectedFaces.length > 0) {
+          const face = detectedFaces[idx % detectedFaces.length];
+          const perFaceIdx = Math.floor(idx / detectedFaces.length);
+          const onLeft = perFaceIdx % 2 === 0;
+          const baseX = onLeft ? face.leftCheekX : face.rightCheekX;
+          const baseY = onLeft ? face.leftCheekY : face.rightCheekY;
+          const offset = Math.floor(perFaceIdx / 2) * 0.035;
           pet.nx += (baseX + (onLeft ? -offset : offset) - pet.nx) * 0.38;
           pet.ny += (baseY - pet.ny) * 0.38;
-          pet.angle += (detectedFace.angle - pet.angle) * 0.35;
-          pet.scale = detectedFace.scale * 0.68;
+          pet.angle += (face.angle - pet.angle) * 0.35;
+          pet.scale = face.scale * 0.66;
         } else {
           pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
         }
