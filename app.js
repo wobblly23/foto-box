@@ -1,4 +1,4 @@
-// TokiBox! — Interactive Y2K Photobooth Engine (Mobile & Desktop)
+// TokiBox! — Interactive Y2K Photobooth with AI Hand Control, 6 Window Styles, 8 Themes & Cute Pets
 (() => {
   'use strict';
 
@@ -13,9 +13,14 @@
   const btnStartCamera = document.getElementById('btnStartCamera');
   const cameraErrorMsg = document.getElementById('cameraErrorMsg');
 
+  const btnHandControl = document.getElementById('btnHandControl');
   const btnFlipCam = document.getElementById('btnFlipCam');
   const btnMirror = document.getElementById('btnMirror');
   const btnSound = document.getElementById('btnSound');
+
+  const handStatusPill = document.getElementById('handStatusPill');
+  const handStatusText = document.getElementById('handStatusText');
+  const liveThumbStrip = document.getElementById('liveThumbStrip');
 
   const btnCapture = document.getElementById('btnCapture');
   const btnResetSession = document.getElementById('btnResetSession');
@@ -44,12 +49,13 @@
   const btnShareResult = document.getElementById('btnShareResult');
   const btnRetakeAll = document.getElementById('btnRetakeAll');
 
-  // State
+  // App State
   const state = {
     stream: null,
     facingMode: 'user',
     mirrored: true,
     soundOn: true,
+    handControlOn: true,
     cameraReady: false,
 
     layout: 'strip3', // strip3, grid4, strip4, single
@@ -58,34 +64,35 @@
     caption: 'TokiBox! Bestie Moment',
 
     floatingWindowsOn: true,
+    windowStyle: 'win98', // win98, aqua, kawaii, mart, polaroid, cyber
     windowMode: 'mixed', // mixed, live, memory
     windowCount: 2,
     windowMotion: 'float-spin', // float-spin, spin-fast, gentle
 
     petsOn: true,
     selectedPets: new Set(['cat', 'dog', 'bunny']),
-    petMotion: 'orbit-bounce', // orbit-bounce, spin360, top-parade
+    petMotion: 'top-parade', // top-parade, orbit-bounce, spin360
 
     actionsOn: true,
     currentActionIndex: 0,
 
     isCapturing: false,
-    capturedShots: [], // Array of HTMLCanvasElement / ImageBitmap
-    sessionResults: [], // Array of dataURLs
+    capturedShots: [],
+    sessionResults: [],
     lastResultDataUrl: null,
   };
 
   const FUNNY_ACTIONS = [
-    '🫶 Buat bentuk hati bareng di dalam kotak melayang!',
+    '🫶 Pegang kotak melayang pakai 2 tangan & buat bentuk hati!',
     '✌️ Pose Peace Sign + kedip sebelah mata!',
     '😱 Ekspresi kaget seolah lihat diskon 99%!',
     '😜 Melet / Duck Face paling imut atau gokil!',
-    '🖼️ Pegang pinggiran kotak melayang pakai dua tangan!',
+    '🖼️ Tahan kotak di depan wajah temanmu pakai tangan!',
     '🫂 Rangkul / peluk teman di sebelahmu!',
     '😎 Pose cool ala model majalah Y2K!',
     '🤪 Gaya bebas paling absurd selama 3 detik!',
     '👉👈 Tunjuk-tunjukan sama teman sambil senyum!',
-    '🐾 Tirukan ekspresi pet lucu yang lagi berputar!'
+    '🐾 Tirukan ekspresi pet lucu yang lagi berputar di atas!'
   ];
 
   const WINDOW_TITLES = [
@@ -97,7 +104,6 @@
 
   const PRICE_TAGS = ['¥267', '¥426', '¥189', '¥792', '¥480', '¥264'];
 
-  // Dynamic Floating Windows & Pets Entities
   let floatingWindows = [];
   let petEntities = [];
   let dragTarget = null;
@@ -105,7 +111,13 @@
   let animTime = 0;
   let lastFrameTime = performance.now();
 
-  // Audio Context for retro beeps & shutter
+  // Hand Tracking State
+  let handsDetector = null;
+  let handProcessing = false;
+  let lastHandTime = 0;
+  let detectedHands = []; // Array of { x, y, pinch, palmX, palmY }
+
+  // Web Audio API
   let audioCtx = null;
   function playTone(freq, duration, type = 'sine', gainVal = 0.12) {
     if (!state.soundOn) return;
@@ -122,9 +134,7 @@
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
-    } catch (_) {
-      // Ignore audio errors on restricted devices
-    }
+    } catch (_) {}
   }
 
   function playShutterSound() {
@@ -140,23 +150,87 @@
     setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 220);
   }
 
+  // Initialize MediaPipe Hands
+  function initHandTracking() {
+    if (typeof window.Hands === 'undefined') {
+      handStatusText.textContent = '🖐️ Kontrol Tangan tidak tersedia (pakai sentuh/geser)';
+      return;
+    }
+    try {
+      handsDetector = new window.Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      handsDetector.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 0, // Fast on mobile HP & laptop
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.55
+      });
+      handsDetector.onResults(onHandResults);
+    } catch (e) {
+      console.warn('Hand tracking init failed:', e);
+    }
+  }
+
+  function onHandResults(results) {
+    handProcessing = false;
+    const landmarksList = results.multiHandLandmarks || [];
+    detectedHands = landmarksList.map((lm) => {
+      // Index tip = 8, Thumb tip = 4, Middle MCP (palm center) = 9
+      const idx = lm[8];
+      const thumb = lm[4];
+      const palm = lm[9];
+      const mapX = (x) => (state.mirrored ? 1 - x : x);
+      const px = mapX(palm.x);
+      const py = palm.y;
+      const ix = mapX(idx.x);
+      const iy = idx.y;
+      const pinchDist = Math.hypot(idx.x - thumb.x, idx.y - thumb.y);
+      return {
+        x: ix,
+        y: iy,
+        palmX: px,
+        palmY: py,
+        pinch: pinchDist < 0.075
+      };
+    });
+
+    if (state.handControlOn && state.cameraReady) {
+      handStatusPill.classList.remove('hidden');
+      if (detectedHands.length >= 2) {
+        handStatusPill.classList.add('detected');
+        handStatusText.textContent = '🙌 2 Tangan terdeteksi! Pegang, miringkan & atur ukuran kotak!';
+      } else if (detectedHands.length === 1) {
+        handStatusPill.classList.add('detected');
+        handStatusText.textContent = detectedHands[0].pinch
+          ? '🤏 Jepit terdeteksi! Menggeser kotak...'
+          : '🖐️ 1 Tangan terdeteksi! Gerakkan kotak atau angkat 2 tangan!';
+      } else {
+        handStatusPill.classList.remove('detected');
+        handStatusText.textContent = '🖐️ Arahkan 1 atau 2 tangan ke kamera untuk gerakkan kotak!';
+      }
+    }
+  }
+
   // Initialize Floating Windows
   function initFloatingWindows() {
     floatingWindows = [];
     for (let i = 0; i < state.windowCount; i++) {
       floatingWindows.push({
         id: i,
-        nx: 0.25 + (i * 0.28) % 0.55,
-        ny: 0.28 + (i % 2) * 0.28,
-        vx: (i % 2 === 0 ? 1 : -1) * (0.08 + i * 0.03),
-        vy: (i % 2 === 0 ? -1 : 1) * (0.06 + i * 0.025),
+        nx: 0.28 + (i * 0.25) % 0.52,
+        ny: 0.30 + (i % 2) * 0.26,
+        vx: (i % 2 === 0 ? 1 : -1) * (0.07 + i * 0.025),
+        vy: (i % 2 === 0 ? -1 : 1) * (0.055 + i * 0.02),
         nw: 0.34,
         nh: 0.30,
-        angle: (i % 2 === 0 ? -0.12 : 0.14),
+        scale: 1,
+        angle: (i % 2 === 0 ? -0.1 : 0.12),
         phase: i * 2.1,
         title: WINDOW_TITLES[i % WINDOW_TITLES.length],
-        cropOffsetX: (i * 0.15) - 0.1,
-        cropOffsetY: (i % 2 === 0 ? -0.05 : 0.05)
+        cropOffsetX: (i * 0.14) - 0.1,
+        cropOffsetY: (i % 2 === 0 ? -0.05 : 0.05),
+        handControlled: false
       });
     }
   }
@@ -167,7 +241,7 @@
     petEntities = list.map((type, idx) => ({
       type,
       nx: 0.18 + ((idx * 0.24) % 0.72),
-      ny: 0.16 + ((idx % 2) * 0.12),
+      ny: 0.14 + ((idx % 2) * 0.1),
       vx: (idx % 2 === 0 ? 1 : -1) * (0.11 + (idx % 3) * 0.03),
       vy: (idx % 2 === 0 ? 1 : -1) * (0.08 + (idx % 2) * 0.04),
       angle: 0,
@@ -198,11 +272,12 @@
       state.cameraReady = true;
       cameraStartOverlay.classList.add('hidden');
       btnCapture.disabled = false;
+      if (state.handControlOn) handStatusPill.classList.remove('hidden');
       resizeLiveCanvas();
+      if (!handsDetector) initHandTracking();
     } catch (err) {
       cameraErrorMsg.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera aktif & gunakan HTTPS (atau localhost).';
       cameraErrorMsg.classList.remove('hidden');
-      console.error('Camera error:', err);
     }
   }
 
@@ -217,25 +292,17 @@
     if (state.cameraReady) resizeLiveCanvas();
   });
 
-  // Filter CSS String
   function getCanvasFilterString(filterName) {
     switch (filterName) {
-      case 'y2k-ccd':
-        return 'contrast(1.16) saturate(1.28) sepia(0.14) brightness(1.04)';
-      case 'kawaii':
-        return 'brightness(1.08) contrast(0.95) saturate(1.22) hue-rotate(-6deg)';
-      case 'cyber':
-        return 'contrast(1.2) saturate(1.35) hue-rotate(12deg) brightness(1.02)';
-      case 'bw':
-        return 'grayscale(1) contrast(1.22) brightness(1.04)';
-      case 'warm':
-        return 'sepia(0.26) saturate(1.3) brightness(1.05)';
-      default:
-        return 'none';
+      case 'y2k-ccd': return 'contrast(1.16) saturate(1.28) sepia(0.14) brightness(1.04)';
+      case 'kawaii': return 'brightness(1.08) contrast(0.95) saturate(1.22) hue-rotate(-6deg)';
+      case 'cyber': return 'contrast(1.2) saturate(1.35) hue-rotate(12deg) brightness(1.02)';
+      case 'bw': return 'grayscale(1) contrast(1.22) brightness(1.04)';
+      case 'warm': return 'sepia(0.26) saturate(1.3) brightness(1.05)';
+      default: return 'none';
     }
   }
 
-  // Draw Video Cover-Fit onto any Canvas Context
   function drawVideoCover(targetCtx, w, h, zoom = 1, offsetX = 0, offsetY = 0) {
     if (!videoEl.videoWidth || !videoEl.videoHeight) return;
     const vw = videoEl.videoWidth;
@@ -266,96 +333,219 @@
     targetCtx.restore();
   }
 
-  // Draw Retro Floating Window
+  // Draw Floating Window in 6 Distinct Styles!
   function drawFloatingWindow(targetCtx, win, canvasW, canvasH) {
-    const ww = win.nw * canvasW;
-    const wh = win.nh * canvasH;
+    const ww = win.nw * canvasW * (win.scale || 1);
+    const wh = win.nh * canvasH * (win.scale || 1);
     const cx = win.nx * canvasW;
     const cy = win.ny * canvasH;
-    const barH = Math.max(18, Math.round(wh * 0.16));
+    const style = state.windowStyle;
 
     targetCtx.save();
     targetCtx.translate(cx, cy);
     targetCtx.rotate(win.angle);
 
-    // Outer drop shadow
-    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-    targetCtx.fillRect(-ww / 2 + 5, -wh / 2 + 5, ww, wh);
-
-    // Retro OS window frame
-    targetCtx.fillStyle = '#e2e8f0';
-    targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
-    targetCtx.lineWidth = Math.max(2, canvasW * 0.004);
-    targetCtx.strokeStyle = '#0f172a';
-    targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
-
-    // Title bar gradient
-    const grad = targetCtx.createLinearGradient(-ww / 2, 0, ww / 2, 0);
-    if (state.theme === 'bestie-pastel') {
-      grad.addColorStop(0, '#ff4d8d');
-      grad.addColorStop(1, '#a855f7');
-    } else if (state.theme === 'tokimart') {
-      grad.addColorStop(0, '#dc2626');
-      grad.addColorStop(1, '#f97316');
+    // Subtle glow if hand controlled
+    if (win.handControlled) {
+      targetCtx.shadowColor = 'rgba(250, 204, 21, 0.75)';
+      targetCtx.shadowBlur = 18;
     } else {
+      targetCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+      targetCtx.shadowBlur = 8;
+      targetCtx.shadowOffsetX = 4;
+      targetCtx.shadowOffsetY = 4;
+    }
+
+    let ix, iy, iw, ih;
+
+    if (style === 'polaroid') {
+      const padSide = 10;
+      const padTop = 10;
+      const padBot = Math.max(26, wh * 0.2);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.strokeStyle = '#0f172a';
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+
+      // Cute washi tape on top
+      targetCtx.fillStyle = 'rgba(255, 158, 187, 0.85)';
+      targetCtx.fillRect(-ww * 0.18, -wh / 2 - 7, ww * 0.36, 14);
+
+      ix = -ww / 2 + padSide;
+      iy = -wh / 2 + padTop;
+      iw = ww - padSide * 2;
+      ih = wh - padTop - padBot;
+
+      targetCtx.fillStyle = '#0f172a';
+      targetCtx.font = `bold ${Math.max(10, Math.round(padBot * 0.48))}px "Fredoka", sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText('✨ bestie snap!', 0, wh / 2 - padBot / 2);
+    } else if (style === 'kawaii') {
+      const barH = Math.max(20, Math.round(wh * 0.16));
+      targetCtx.fillStyle = '#fdf2f8';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, 14);
+      targetCtx.fill();
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.lineWidth = 3;
+      targetCtx.strokeStyle = '#ec4899';
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = '#f472b6';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-ww / 2, -wh / 2, ww, barH, [14, 14, 0, 0]);
+      targetCtx.fill();
+
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.55))}px "Fredoka", sans-serif`;
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText('🎀 kawaii_cam.exe', -ww / 2 + 10, -wh / 2 + barH / 2);
+      targetCtx.textAlign = 'right';
+      targetCtx.fillText('♡ ★ ×', ww / 2 - 10, -wh / 2 + barH / 2);
+
+      ix = -ww / 2 + 6;
+      iy = -wh / 2 + barH + 5;
+      iw = ww - 12;
+      ih = wh - barH - 11;
+    } else if (style === 'mart') {
+      const barH = Math.max(20, Math.round(wh * 0.16));
+      targetCtx.fillStyle = '#fffbeb';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.lineWidth = 2.5;
+      targetCtx.strokeStyle = '#0f172a';
+      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+
+      targetCtx.fillStyle = '#e11d48';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.55))}px "JetBrains Mono", monospace`;
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText('🛒 TokiMart', -ww / 2 + 8, -wh / 2 + barH / 2);
+      targetCtx.fillStyle = '#fef08a';
+      targetCtx.textAlign = 'right';
+      targetCtx.fillText(PRICE_TAGS[win.id % PRICE_TAGS.length], ww / 2 - 8, -wh / 2 + barH / 2);
+
+      ix = -ww / 2 + 5;
+      iy = -wh / 2 + barH + 5;
+      iw = ww - 10;
+      ih = wh - barH - 10;
+    } else if (style === 'cyber') {
+      targetCtx.fillStyle = '#090d16';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.lineWidth = 2.5;
+      targetCtx.strokeStyle = '#00f5d4';
+      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+
+      const barH = Math.max(18, Math.round(wh * 0.14));
+      targetCtx.fillStyle = '#7c3aed';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
+      targetCtx.fillStyle = '#00f5d4';
+      targetCtx.font = `bold ${Math.max(9, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText('REC ● CAM_0' + (win.id + 1), -ww / 2 + 8, -wh / 2 + barH / 2);
+
+      ix = -ww / 2 + 5;
+      iy = -wh / 2 + barH + 5;
+      iw = ww - 10;
+      ih = wh - barH - 10;
+    } else if (style === 'aqua') {
+      const barH = Math.max(20, Math.round(wh * 0.16));
+      targetCtx.fillStyle = 'rgba(240, 249, 255, 0.94)';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, 12);
+      targetCtx.fill();
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeStyle = '#0284c7';
+      targetCtx.stroke();
+
+      const g = targetCtx.createLinearGradient(0, -wh / 2, 0, -wh / 2 + barH);
+      g.addColorStop(0, '#bae6fd');
+      g.addColorStop(1, '#38bdf8');
+      targetCtx.fillStyle = g;
+      targetCtx.beginPath();
+      targetCtx.roundRect(-ww / 2, -wh / 2, ww, barH, [12, 12, 0, 0]);
+      targetCtx.fill();
+
+      // Traffic light dots
+      const dots = ['#ef4444', '#facc15', '#22c55e'];
+      dots.forEach((col, i) => {
+        targetCtx.fillStyle = col;
+        targetCtx.beginPath();
+        targetCtx.arc(-ww / 2 + 12 + i * 12, -wh / 2 + barH / 2, 4, 0, Math.PI * 2);
+        targetCtx.fill();
+      });
+
+      ix = -ww / 2 + 6;
+      iy = -wh / 2 + barH + 5;
+      iw = ww - 12;
+      ih = wh - barH - 11;
+    } else {
+      // win98 classic
+      const barH = Math.max(18, Math.round(wh * 0.16));
+      targetCtx.fillStyle = '#e2e8f0';
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, wh);
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.lineWidth = 2.5;
+      targetCtx.strokeStyle = '#0f172a';
+      targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+
+      const grad = targetCtx.createLinearGradient(-ww / 2, 0, ww / 2, 0);
       grad.addColorStop(0, '#0a4da2');
       grad.addColorStop(1, '#3b9eff');
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
+
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
+      targetCtx.textBaseline = 'middle';
+      targetCtx.textAlign = 'left';
+      targetCtx.fillText(win.title.slice(0, 17), -ww / 2 + 6, -wh / 2 + barH / 2);
+      targetCtx.textAlign = 'right';
+      targetCtx.fillText('_ □ ×', ww / 2 - 6, -wh / 2 + barH / 2);
+
+      ix = -ww / 2 + 4;
+      iy = -wh / 2 + barH + 4;
+      ih = wh - barH - 8;
+      iw = ww - 8;
     }
-    targetCtx.fillStyle = grad;
-    targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
 
-    // Title text
-    targetCtx.fillStyle = '#ffffff';
-    targetCtx.font = `bold ${Math.max(10, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
-    targetCtx.textBaseline = 'middle';
-    targetCtx.textAlign = 'left';
-    const label = win.title.slice(0, 18);
-    targetCtx.fillText(label, -ww / 2 + 6, -wh / 2 + barH / 2);
-
-    // Window buttons _ □ ×
-    targetCtx.textAlign = 'right';
-    targetCtx.fillText('_ □ ×', ww / 2 - 6, -wh / 2 + barH / 2);
-
-    // Inner content area
-    const pad = 4;
-    const ix = -ww / 2 + pad;
-    const iy = -wh / 2 + barH + pad;
-    const iw = ww - pad * 2;
-    const ih = wh - barH - pad * 2;
-
+    // Inner photo/video content
     targetCtx.save();
     targetCtx.beginPath();
     targetCtx.rect(ix, iy, iw, ih);
     targetCtx.clip();
 
-    // Decide content: previous shot memory or live PiP
     const useMemory =
       (state.windowMode === 'memory' && state.capturedShots.length > 0) ||
       (state.windowMode === 'mixed' && state.capturedShots.length > 0 && win.id % 2 === 0);
 
     if (useMemory) {
-      const shotIdx = (state.capturedShots.length - 1 - (win.id % state.capturedShots.length));
-      const shotCanvas = state.capturedShots[shotIdx];
-      targetCtx.drawImage(shotCanvas, ix, iy, iw, ih);
+      const shotIdx = state.capturedShots.length - 1 - (win.id % state.capturedShots.length);
+      targetCtx.drawImage(state.capturedShots[shotIdx], ix, iy, iw, ih);
     } else {
-      // Live PiP zoomed view inside the floating window!
       targetCtx.translate(ix, iy);
-      drawVideoCover(targetCtx, iw, ih, 1.35, win.cropOffsetX, win.cropOffsetY);
+      drawVideoCover(targetCtx, iw, ih, 1.32, win.cropOffsetX, win.cropOffsetY);
     }
-
     targetCtx.restore();
 
-    // Inner border
-    targetCtx.strokeStyle = '#0f172a';
+    targetCtx.strokeStyle = style === 'cyber' ? '#00f5d4' : '#0f172a';
     targetCtx.lineWidth = 1.5;
     targetCtx.strokeRect(ix, iy, iw, ih);
-
     targetCtx.restore();
   }
 
-  // Draw Cute Vector Pet on Canvas
+  // Draw Cute Pet with sparkles
   function drawCutePet(targetCtx, pet, canvasW, canvasH) {
-    const size = Math.max(42, canvasW * 0.095) * pet.scale;
+    const size = Math.max(44, canvasW * 0.098) * pet.scale;
     const px = pet.nx * canvasW;
     const py = pet.ny * canvasH;
 
@@ -363,7 +553,6 @@
     targetCtx.translate(px, py);
     targetCtx.rotate(pet.angle);
 
-    // Soft white sticker outline
     targetCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
     targetCtx.shadowBlur = 6;
     targetCtx.shadowOffsetY = 3;
@@ -373,7 +562,6 @@
     targetCtx.strokeStyle = '#0f172a';
 
     if (pet.type === 'cat') {
-      // Ears
       targetCtx.fillStyle = '#fff7ed';
       targetCtx.beginPath();
       targetCtx.moveTo(-r * 0.85, -r * 0.2);
@@ -382,7 +570,6 @@
       targetCtx.closePath();
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.beginPath();
       targetCtx.moveTo(r * 0.85, -r * 0.2);
       targetCtx.lineTo(r * 0.72, -r * 1.08);
@@ -390,34 +577,27 @@
       targetCtx.closePath();
       targetCtx.fill();
       targetCtx.stroke();
-
-      // Head
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
 
-      // Blush & eyes
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#fda4af';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.5, r * 0.15, r * 0.16, 0, Math.PI * 2);
       targetCtx.arc(r * 0.5, r * 0.15, r * 0.16, 0, Math.PI * 2);
       targetCtx.fill();
-
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.arc(r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.fill();
-
-      // Cute w mouth
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.12, r * 0.15, r * 0.12, 0, Math.PI);
       targetCtx.arc(r * 0.12, r * 0.15, r * 0.12, 0, Math.PI);
       targetCtx.stroke();
     } else if (pet.type === 'dog') {
-      // Shiba ears
       targetCtx.fillStyle = '#f59e0b';
       targetCtx.beginPath();
       targetCtx.moveTo(-r * 0.85, -r * 0.15);
@@ -426,7 +606,6 @@
       targetCtx.closePath();
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.beginPath();
       targetCtx.moveTo(r * 0.85, -r * 0.15);
       targetCtx.lineTo(r * 0.75, -r * 1.05);
@@ -434,22 +613,16 @@
       targetCtx.closePath();
       targetCtx.fill();
       targetCtx.stroke();
-
-      // Head
       targetCtx.fillStyle = '#fbbf24';
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
-      // Cream muzzle
       targetCtx.fillStyle = '#fffbeb';
       targetCtx.beginPath();
       targetCtx.ellipse(0, r * 0.25, r * 0.62, r * 0.45, 0, 0, Math.PI * 2);
       targetCtx.fill();
-
-      // Eyes & nose
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.35, -r * 0.12, r * 0.1, 0, Math.PI * 2);
@@ -457,7 +630,6 @@
       targetCtx.arc(0, r * 0.12, r * 0.12, 0, Math.PI * 2);
       targetCtx.fill();
     } else if (pet.type === 'bunny') {
-      // Long ears
       targetCtx.fillStyle = '#fce7f3';
       targetCtx.beginPath();
       targetCtx.ellipse(-r * 0.38, -r * 1.08, r * 0.24, r * 0.56, -0.15, 0, Math.PI * 2);
@@ -467,20 +639,16 @@
       targetCtx.ellipse(r * 0.38, -r * 1.08, r * 0.24, r * 0.56, 0.15, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
-      // Head
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#f472b6';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.45, r * 0.18, r * 0.15, 0, Math.PI * 2);
       targetCtx.arc(r * 0.45, r * 0.18, r * 0.15, 0, Math.PI * 2);
       targetCtx.fill();
-
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.32, -r * 0.08, r * 0.1, 0, Math.PI * 2);
@@ -493,12 +661,10 @@
       targetCtx.arc(r * 0.48, -r * 0.72, r * 0.32, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.beginPath();
       targetCtx.ellipse(0, 0, r * 1.05, r * 0.85, 0, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#fff';
       targetCtx.beginPath();
@@ -510,8 +676,6 @@
       targetCtx.arc(-r * 0.48, -r * 0.72, r * 0.09, 0, Math.PI * 2);
       targetCtx.arc(r * 0.48, -r * 0.72, r * 0.09, 0, Math.PI * 2);
       targetCtx.fill();
-
-      // Big smile
       targetCtx.beginPath();
       targetCtx.arc(0, r * 0.05, r * 0.45, 0.15 * Math.PI, 0.85 * Math.PI);
       targetCtx.stroke();
@@ -522,18 +686,15 @@
       targetCtx.arc(r * 0.68, -r * 0.68, r * 0.34, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#fde68a';
       targetCtx.beginPath();
       targetCtx.ellipse(0, r * 0.2, r * 0.45, r * 0.35, 0, 0, Math.PI * 2);
       targetCtx.fill();
-
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.35, -r * 0.12, r * 0.1, 0, Math.PI * 2);
@@ -546,7 +707,6 @@
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#f97316';
       targetCtx.beginPath();
@@ -555,20 +715,17 @@
       targetCtx.lineTo(0, r * 0.35);
       targetCtx.closePath();
       targetCtx.fill();
-
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
       targetCtx.arc(-r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.arc(r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.fill();
     } else {
-      // Alien Y2K
       targetCtx.fillStyle = '#34d399';
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
-
       targetCtx.shadowColor = 'transparent';
       targetCtx.fillStyle = '#0f172a';
       targetCtx.beginPath();
@@ -580,13 +737,61 @@
     targetCtx.restore();
   }
 
-  // Physics Update
+  // Physics + Hand Gesture Control
   function updatePhysics(dt) {
     animTime += dt;
 
-    // Update floating windows
+    // Reset handControlled flags
+    floatingWindows.forEach(w => (w.handControlled = false));
+
+    // Apply Hand Tracking Control to Floating Windows!
+    if (state.handControlOn && state.floatingWindowsOn && floatingWindows.length > 0 && detectedHands.length > 0) {
+      if (detectedHands.length >= 2) {
+        // Two-hand hold, tilt & resize on first floating window!
+        const h1 = detectedHands[0];
+        const h2 = detectedHands[1];
+        const win = floatingWindows[0];
+        const midX = (h1.palmX + h2.palmX) / 2;
+        const midY = (h1.palmY + h2.palmY) / 2;
+        const dx = h2.palmX - h1.palmX;
+        const dy = h2.palmY - h1.palmY;
+        const dist = Math.hypot(dx, dy);
+        let ang = Math.atan2(dy, dx);
+        if (ang > Math.PI / 2) ang -= Math.PI;
+        if (ang < -Math.PI / 2) ang += Math.PI;
+
+        win.nx += (midX - win.nx) * 0.35;
+        win.ny += (midY - win.ny) * 0.35;
+        win.angle += (ang - win.angle) * 0.3;
+        const targetScale = Math.max(0.7, Math.min(1.65, dist * 2.3));
+        win.scale += (targetScale - (win.scale || 1)) * 0.25;
+        win.handControlled = true;
+      } else {
+        // One-hand grab / move nearest floating window
+        const h = detectedHands[0];
+        let nearest = floatingWindows[0];
+        let bestDist = Infinity;
+        for (const w of floatingWindows) {
+          const d = Math.hypot(h.x - w.nx, h.y - w.ny);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = w;
+          }
+        }
+        if (bestDist < 0.38 || h.pinch) {
+          nearest.nx += (h.x - nearest.nx) * 0.32;
+          nearest.ny += (h.y - nearest.ny) * 0.32;
+          nearest.handControlled = true;
+        }
+      }
+    }
+
+    // Autonomous float/spin for windows not currently held by hand or pointer
     for (const win of floatingWindows) {
+      if (win.handControlled) continue;
       if (dragTarget && dragTarget.kind === 'win' && dragTarget.ref === win) continue;
+
+      win.scale += (1 - (win.scale || 1)) * 0.08;
       win.nx += win.vx * dt;
       win.ny += win.vy * dt;
 
@@ -596,7 +801,7 @@
       if (win.ny > 0.78) { win.ny = 0.78; win.vy = -Math.abs(win.vy); }
 
       if (state.windowMotion === 'spin-fast') {
-        win.angle += dt * 1.6;
+        win.angle += dt * 1.7;
       } else if (state.windowMotion === 'float-spin') {
         win.angle = Math.sin(animTime * 1.5 + win.phase) * 0.24;
       } else {
@@ -612,8 +817,8 @@
         pet.nx += pet.vx * dt * 1.1;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
         if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
-        pet.ny = 0.14 + Math.sin(animTime * 3.5 + pet.phase) * 0.05;
-        pet.angle += dt * 2.4;
+        pet.ny = 0.13 + Math.sin(animTime * 3.5 + pet.phase) * 0.045;
+        pet.angle += dt * 2.6;
       } else if (state.petMotion === 'spin360') {
         pet.nx += pet.vx * dt;
         pet.ny += pet.vy * dt;
@@ -621,9 +826,8 @@
         if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
         if (pet.ny < 0.12) { pet.ny = 0.12; pet.vy = Math.abs(pet.vy); }
         if (pet.ny > 0.88) { pet.ny = 0.88; pet.vy = -Math.abs(pet.vy); }
-        pet.angle += dt * 3.2;
+        pet.angle += dt * 3.4;
       } else {
-        // orbit-bounce
         pet.nx += pet.vx * dt;
         pet.ny += pet.vy * dt;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
@@ -636,38 +840,56 @@
     }
   }
 
-  // Render Live Frame
+  function renderSceneToContext(targetCtx, w, h, showHandCursors) {
+    targetCtx.clearRect(0, 0, w, h);
+    drawVideoCover(targetCtx, w, h);
+
+    if (state.floatingWindowsOn) {
+      for (const win of floatingWindows) {
+        drawFloatingWindow(targetCtx, win, w, h);
+      }
+    }
+
+    if (state.petsOn) {
+      for (const pet of petEntities) {
+        drawCutePet(targetCtx, pet, w, h);
+      }
+    }
+
+    // Draw live hand indicator rings ONLY on live preview (never baked into photo)
+    if (showHandCursors && state.handControlOn && detectedHands.length > 0) {
+      for (const hnd of detectedHands) {
+        targetCtx.save();
+        targetCtx.strokeStyle = hnd.pinch ? '#22c55e' : '#facc15';
+        targetCtx.lineWidth = 3;
+        targetCtx.beginPath();
+        targetCtx.arc(hnd.x * w, hnd.y * h, 14, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+    }
+  }
+
+  // Main Render Loop
   function renderLoop(now) {
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
     if (state.cameraReady) {
+      // Feed MediaPipe Hands at ~16fps
+      if (state.handControlOn && handsDetector && !handProcessing && now - lastHandTime > 60 && videoEl.readyState >= 2) {
+        handProcessing = true;
+        lastHandTime = now;
+        handsDetector.send({ image: videoEl }).catch(() => { handProcessing = false; });
+      }
+
       updatePhysics(dt);
-      const w = liveCanvas.width;
-      const h = liveCanvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      // 1. Base Camera Video
-      drawVideoCover(ctx, w, h);
-
-      // 2. Floating & Rotating Windows
-      if (state.floatingWindowsOn) {
-        for (const win of floatingWindows) {
-          drawFloatingWindow(ctx, win, w, h);
-        }
-      }
-
-      // 3. Cute Rotating & Moving Pets
-      if (state.petsOn) {
-        for (const pet of petEntities) {
-          drawCutePet(ctx, pet, w, h);
-        }
-      }
+      renderSceneToContext(ctx, liveCanvas.width, liveCanvas.height, true);
     }
     requestAnimationFrame(renderLoop);
   }
 
-  // Pointer/Touch Dragging on Live Canvas
+  // Pointer/Touch Dragging fallback
   function getCanvasNormPos(e) {
     const rect = liveCanvas.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -682,7 +904,6 @@
     if (!state.cameraReady) return;
     const { nx, ny } = getCanvasNormPos(e);
 
-    // Check pets first
     if (state.petsOn) {
       for (let i = petEntities.length - 1; i >= 0; i--) {
         const p = petEntities[i];
@@ -694,7 +915,6 @@
       }
     }
 
-    // Check floating windows
     if (state.floatingWindowsOn) {
       for (let i = floatingWindows.length - 1; i >= 0; i--) {
         const w = floatingWindows[i];
@@ -714,11 +934,8 @@
     dragTarget.ref.ny = Math.max(0.08, Math.min(0.92, ny + dragOffset.y));
   });
 
-  window.addEventListener('pointerup', () => {
-    dragTarget = null;
-  });
+  window.addEventListener('pointerup', () => { dragTarget = null; });
 
-  // Shot Count Required by Layout
   function getRequiredShots() {
     switch (state.layout) {
       case 'single': return 1;
@@ -729,14 +946,28 @@
     }
   }
 
-  // Capture Current Composite Frame
   function captureSingleFrame() {
     const shot = document.createElement('canvas');
     shot.width = liveCanvas.width;
     shot.height = liveCanvas.height;
     const sCtx = shot.getContext('2d');
-    sCtx.drawImage(liveCanvas, 0, 0);
+    renderSceneToContext(sCtx, shot.width, shot.height, false);
     return shot;
+  }
+
+  function renderLiveThumbStrip() {
+    if (!state.capturedShots.length) {
+      liveThumbStrip.classList.add('hidden');
+      liveThumbStrip.innerHTML = '';
+      return;
+    }
+    liveThumbStrip.classList.remove('hidden');
+    liveThumbStrip.innerHTML = '';
+    state.capturedShots.forEach(c => {
+      const img = document.createElement('img');
+      img.src = c.toDataURL('image/jpeg', 0.7);
+      liveThumbStrip.appendChild(img);
+    });
   }
 
   function triggerFlash() {
@@ -749,7 +980,7 @@
     liveActionText.textContent = FUNNY_ACTIONS[state.currentActionIndex];
   }
 
-  async function runCountdown(seconds, shotIndex, totalShots) {
+  async function runCountdown(seconds) {
     if (seconds <= 0) return;
     countdownOverlay.classList.remove('hidden');
     if (state.actionsOn) {
@@ -774,6 +1005,7 @@
     if (!state.cameraReady || state.isCapturing) return;
     state.isCapturing = true;
     state.capturedShots = [];
+    renderLiveThumbStrip();
     btnCapture.disabled = true;
     btnResetSession.classList.remove('hidden');
 
@@ -783,17 +1015,16 @@
 
     for (let i = 0; i < total; i++) {
       shotProgressText.textContent = `Foto ${i + 1} / ${total}`;
-      if (state.actionsOn && i > 0) {
-        nextRandomAction();
-      }
-      await runCountdown(delaySec, i, total);
+      if (state.actionsOn && i > 0) nextRandomAction();
+      await runCountdown(delaySec);
       triggerFlash();
       playShutterSound();
       const shotCanvas = captureSingleFrame();
       state.capturedShots.push(shotCanvas);
+      renderLiveThumbStrip();
 
       if (i < total - 1) {
-        await new Promise(r => setTimeout(r, 700));
+        await new Promise(r => setTimeout(r, 750));
       }
     }
 
@@ -804,7 +1035,7 @@
     btnCapture.disabled = false;
   }
 
-  // Theme & Layout Compositor
+  // Rich 8-Theme Strip/Grid Compositor
   function composeFinalResult() {
     const shots = state.capturedShots;
     if (!shots.length) return;
@@ -812,117 +1043,150 @@
     const sampleW = shots[0].width;
     const sampleH = shots[0].height;
     const photoW = 720;
-    const photoH = Math.round(photoW * (sampleH / sampleW));
-    const pad = 34;
-    const gap = 22;
-    const headerH = 88;
-    const footerH = 92;
 
-    let totalW, totalH, cols, rows;
-    if (state.layout === 'single') {
-      cols = 1; rows = 1;
-    } else if (state.layout === 'grid4') {
-      cols = 2; rows = 2;
-    } else if (state.layout === 'strip4') {
-      cols = 1; rows = 4;
-    } else {
-      cols = 1; rows = 3;
-    }
+    let cols, rows;
+    if (state.layout === 'single') { cols = 1; rows = 1; }
+    else if (state.layout === 'grid4') { cols = 2; rows = 2; }
+    else if (state.layout === 'strip4') { cols = 1; rows = 4; }
+    else { cols = 1; rows = 3; }
 
-    const cellW = cols === 2 ? Math.round(photoW * 0.72) : photoW;
+    const cellW = cols === 2 ? Math.round(photoW * 0.74) : photoW;
     const cellH = Math.round(cellW * (sampleH / sampleW));
+    const padX = state.theme === 'film-35mm' ? 56 : 42;
+    const gap = 24;
+    const headerH = 96;
+    const footerH = 104;
 
-    totalW = pad * 2 + cols * cellW + (cols - 1) * gap;
-    totalH = headerH + pad + rows * cellH + (rows - 1) * gap + footerH;
+    const totalW = padX * 2 + cols * cellW + (cols - 1) * gap;
+    const totalH = headerH + rows * cellH + (rows - 1) * gap + footerH;
 
     stripCanvas.width = totalW;
     stripCanvas.height = totalH;
 
-    // 1. Background Theme
     const t = state.theme;
+
+    // 1. Theme Background & Patterns
     if (t === 'tokicam-blue') {
       const g = stripCtx.createLinearGradient(0, 0, 0, totalH);
       g.addColorStop(0, '#0a4da2');
-      g.addColorStop(1, '#1d82e6');
+      g.addColorStop(1, '#2563eb');
       stripCtx.fillStyle = g;
       stripCtx.fillRect(0, 0, totalW, totalH);
+      // Retro desktop grid
+      stripCtx.strokeStyle = 'rgba(255,255,255,0.09)';
+      stripCtx.lineWidth = 1;
+      for (let gx = 0; gx < totalW; gx += 28) {
+        stripCtx.beginPath(); stripCtx.moveTo(gx, 0); stripCtx.lineTo(gx, totalH); stripCtx.stroke();
+      }
+      for (let gy = 0; gy < totalH; gy += 28) {
+        stripCtx.beginPath(); stripCtx.moveTo(0, gy); stripCtx.lineTo(totalW, gy); stripCtx.stroke();
+      }
     } else if (t === 'tokimart') {
-      stripCtx.fillStyle = '#f8f7f2';
+      stripCtx.fillStyle = '#faf8f2';
       stripCtx.fillRect(0, 0, totalW, totalH);
-      // Red top/bottom stripe
+      // Convenience store red-white awning stripes at top
+      const stripeW = 36;
+      for (let sx = 0; sx < totalW; sx += stripeW * 2) {
+        stripCtx.fillStyle = '#e11d48';
+        stripCtx.fillRect(sx, 0, stripeW, 20);
+      }
       stripCtx.fillStyle = '#e11d48';
-      stripCtx.fillRect(0, 0, totalW, 14);
       stripCtx.fillRect(0, totalH - 14, totalW, 14);
     } else if (t === 'yellow-pop') {
       stripCtx.fillStyle = '#ffd43b';
       stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.strokeStyle = '#14b8a6';
+      stripCtx.lineWidth = 10;
+      stripCtx.strokeRect(10, 10, totalW - 20, totalH - 20);
     } else if (t === 'bestie-pastel') {
       const g = stripCtx.createLinearGradient(0, 0, totalW, totalH);
       g.addColorStop(0, '#fbcfe8');
-      g.addColorStop(1, '#ddd6fe');
+      g.addColorStop(0.5, '#f5d0fe');
+      g.addColorStop(1, '#c7d2fe');
       stripCtx.fillStyle = g;
       stripCtx.fillRect(0, 0, totalW, totalH);
+    } else if (t === 'pet-party') {
+      stripCtx.fillStyle = '#dcfce7';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.font = '24px sans-serif';
+      for (let py = 30; py < totalH; py += 90) {
+        stripCtx.fillText('🐾', 10, py);
+        stripCtx.fillText('🐾', totalW - 34, py + 35);
+      }
     } else if (t === 'arcade-neon') {
-      stripCtx.fillStyle = '#13092b';
+      stripCtx.fillStyle = '#110726';
       stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.strokeStyle = 'rgba(0, 245, 212, 0.14)';
+      for (let gx = 0; gx < totalW; gx += 32) {
+        stripCtx.beginPath(); stripCtx.moveTo(gx, 0); stripCtx.lineTo(gx, totalH); stripCtx.stroke();
+      }
+    } else if (t === 'zine-news') {
+      stripCtx.fillStyle = '#f3f4f6';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.strokeStyle = '#111827';
+      stripCtx.lineWidth = 4;
+      stripCtx.strokeRect(14, 14, totalW - 28, totalH - 28);
     } else {
-      stripCtx.fillStyle = '#ffffff';
+      // film-35mm
+      stripCtx.fillStyle = '#18181b';
       stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.fillStyle = '#f4f4f5';
+      for (let fy = 24; fy < totalH - 24; fy += 34) {
+        stripCtx.fillRect(14, fy, 20, 14);
+        stripCtx.fillRect(totalW - 34, fy, 20, 14);
+      }
     }
 
-    // 2. Header Branding
+    // 2. Header
     const dateStr = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
+      day: '2-digit', month: 'short', year: 'numeric'
     });
-
+    const isDark = (t === 'tokicam-blue' || t === 'arcade-neon' || t === 'film-35mm');
+    stripCtx.fillStyle = isDark ? '#ffffff' : '#0f172a';
     stripCtx.textBaseline = 'middle';
-    if (t === 'tokicam-blue' || t === 'arcade-neon') {
-      stripCtx.fillStyle = '#ffffff';
-    } else {
-      stripCtx.fillStyle = '#0f172a';
-    }
 
-    stripCtx.font = 'bold 34px "Fredoka", sans-serif';
+    stripCtx.font = t === 'zine-news' ? 'bold 34px Georgia, serif' : 'bold 34px "Fredoka", sans-serif';
     stripCtx.textAlign = 'left';
-    const brandTitle = t === 'tokimart' ? 'TokiMart 🛒' : 'TOKIBOX! トキ';
-    stripCtx.fillText(brandTitle, pad, headerH / 2 + 4);
+    let brandTitle = 'TOKIBOX! トキカメ';
+    if (t === 'tokimart') brandTitle = 'TokiMart 🛒';
+    else if (t === 'arcade-neon') brandTitle = '1P/2P ARCADE ♥♥♥';
+    else if (t === 'zine-news') brandTitle = 'THE BESTIE TIMES';
+    else if (t === 'pet-party') brandTitle = 'PET PARTY! 🐾';
+    stripCtx.fillText(brandTitle, padX, headerH / 2 + 6);
 
     stripCtx.font = 'bold 18px "JetBrains Mono", monospace';
     stripCtx.textAlign = 'right';
-    stripCtx.fillText(dateStr, totalW - pad, headerH / 2 + 4);
+    stripCtx.fillText(dateStr, totalW - padX, headerH / 2 + 6);
 
-    // 3. Draw Each Photo Cell
+    // 3. Draw Shots
     shots.forEach((shotCanvas, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
-      const x = pad + col * (cellW + gap);
+      const x = padX + col * (cellW + gap);
       const y = headerH + row * (cellH + gap);
 
-      // Frame border per theme
       if (t === 'tokicam-blue') {
-        // Retro OS window around each shot
         stripCtx.fillStyle = '#e2e8f0';
         stripCtx.fillRect(x - 4, y - 22, cellW + 8, cellH + 26);
-        stripCtx.fillStyle = '#2563eb';
+        stripCtx.fillStyle = '#1d4ed8';
         stripCtx.fillRect(x - 4, y - 22, cellW + 8, 22);
         stripCtx.fillStyle = '#ffffff';
         stripCtx.font = 'bold 12px "JetBrains Mono", monospace';
         stripCtx.textAlign = 'left';
-        stripCtx.fillText(WINDOW_TITLES[idx % WINDOW_TITLES.length], x + 4, y - 11);
+        stripCtx.fillText(WINDOW_TITLES[idx % WINDOW_TITLES.length], x + 6, y - 11);
+        stripCtx.textAlign = 'right';
+        stripCtx.fillText('_ □ ×', x + cellW - 2, y - 11);
       }
 
       stripCtx.drawImage(shotCanvas, x, y, cellW, cellH);
 
       stripCtx.lineWidth = 3;
-      stripCtx.strokeStyle = t === 'arcade-neon' ? '#00f5d4' : '#0f172a';
+      stripCtx.strokeStyle = t === 'arcade-neon' ? '#00f5d4' : (t === 'film-35mm' ? '#f59e0b' : '#0f172a');
       stripCtx.strokeRect(x, y, cellW, cellH);
 
-      // TokiMart Yen Price Tag!
       if (t === 'tokimart') {
-        const tagW = 86;
-        const tagH = 32;
+        const tagW = 88;
+        const tagH = 34;
         const tx = x + cellW - tagW - 10;
         const ty = y + cellH - tagH - 10;
         stripCtx.fillStyle = '#ffffff';
@@ -937,16 +1201,16 @@
       }
     });
 
-    // 4. Footer Caption
+    // 4. Footer
     const footerY = totalH - footerH / 2;
     stripCtx.textAlign = 'center';
-    stripCtx.fillStyle = (t === 'tokicam-blue' || t === 'arcade-neon') ? '#fde047' : '#0f172a';
-    stripCtx.font = 'bold 26px "Fredoka", sans-serif';
-    stripCtx.fillText(state.caption || 'TokiBox! Bestie Moment', totalW / 2, footerY - 8);
+    stripCtx.fillStyle = isDark ? '#fde047' : '#0f172a';
+    stripCtx.font = 'bold 28px "Fredoka", sans-serif';
+    stripCtx.fillText(state.caption || 'TokiBox! Bestie Moment', totalW / 2, footerY - 10);
 
     stripCtx.font = 'bold 14px "JetBrains Mono", monospace';
-    stripCtx.fillStyle = (t === 'tokicam-blue' || t === 'arcade-neon') ? '#cbd5e1' : '#475569';
-    stripCtx.fillText('MADE WITH TOKIBOX PHOTOBOOTH ✨', totalW / 2, footerY + 20);
+    stripCtx.fillStyle = isDark ? '#cbd5e1' : '#475569';
+    stripCtx.fillText('TOKIBOX PHOTOBOOTH • HAND-CONTROL EDITION ✨', totalW / 2, footerY + 20);
 
     const dataUrl = stripCanvas.toDataURL('image/png');
     state.lastResultDataUrl = dataUrl;
@@ -977,6 +1241,12 @@
   // Event Listeners
   btnStartCamera.addEventListener('click', startCamera);
 
+  btnHandControl.addEventListener('click', () => {
+    state.handControlOn = !state.handControlOn;
+    btnHandControl.classList.toggle('active', state.handControlOn);
+    handStatusPill.classList.toggle('hidden', !state.handControlOn || !state.cameraReady);
+  });
+
   btnFlipCam.addEventListener('click', () => {
     state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
     state.mirrored = state.facingMode === 'user';
@@ -1006,10 +1276,10 @@
 
   btnResetSession.addEventListener('click', () => {
     state.capturedShots = [];
+    renderLiveThumbStrip();
     shotProgressPill.classList.add('hidden');
   });
 
-  // Tabs
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -1019,7 +1289,6 @@
     });
   });
 
-  // Layout options
   document.querySelectorAll('#layoutOptions .choice-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#layoutOptions .choice-chip').forEach(b => b.classList.remove('active'));
@@ -1028,7 +1297,6 @@
     });
   });
 
-  // Theme options
   document.querySelectorAll('#themeOptions .theme-card').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#themeOptions .theme-card').forEach(b => b.classList.remove('active'));
@@ -1037,9 +1305,16 @@
     });
   });
 
-  // Floating Windows Controls
   toggleFloatingWindows.addEventListener('change', (e) => {
     state.floatingWindowsOn = e.target.checked;
+  });
+
+  document.querySelectorAll('#windowStyleOptions .choice-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#windowStyleOptions .choice-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.windowStyle = btn.dataset.wstyle;
+    });
   });
 
   document.querySelectorAll('#windowContentOptions .choice-chip').forEach(btn => {
@@ -1067,7 +1342,6 @@
     });
   });
 
-  // Pets Controls
   togglePets.addEventListener('change', (e) => {
     state.petsOn = e.target.checked;
   });
@@ -1096,7 +1370,6 @@
     });
   });
 
-  // Filters & Caption
   document.querySelectorAll('#filterOptions .choice-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#filterOptions .choice-chip').forEach(b => b.classList.remove('active'));
@@ -1109,11 +1382,11 @@
     state.caption = e.target.value;
   });
 
-  // Result Modal Actions
   btnCloseResult.addEventListener('click', () => resultModal.classList.add('hidden'));
   btnRetakeAll.addEventListener('click', () => {
     resultModal.classList.add('hidden');
     state.capturedShots = [];
+    renderLiveThumbStrip();
   });
 
   btnDownloadResult.addEventListener('click', () => {
@@ -1144,7 +1417,6 @@
     }
   });
 
-  // Init
   initFloatingWindows();
   initPetEntities();
   requestAnimationFrame(renderLoop);

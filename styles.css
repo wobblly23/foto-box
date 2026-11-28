@@ -354,6 +354,46 @@ html, body {
   z-index: 12;
 }
 
+.hand-status-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.82);
+  color: #fef08a;
+  border: 1.5px solid #fde047;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  z-index: 12;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.hand-status-pill.detected {
+  background: rgba(22, 163, 74, 0.88);
+  color: #fff;
+  border-color: #bbf7d0;
+}
+
+.live-thumb-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px;
+}
+
+.live-thumb-strip img {
+  height: 54px;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
 /* Shutter Bar */
 .shutter-bar {
   display: flex;

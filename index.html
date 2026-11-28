@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TokiBox! — Photobooth Y2K & Cute Pets</title>
+  <title>TokiBox! — Photobooth Y2K, Hand-Control & Cute Pets</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- MediaPipe Hands for real-time hand gesture control of floating frames -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -15,9 +17,12 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-badge">TOKIBOX!</span>
-        <span class="brand-jp">トキボックス</span>
+        <span class="brand-jp">トキカメ・ボックス</span>
       </div>
       <div class="topbar-actions">
+        <button id="btnHandControl" class="icon-btn active" title="Gerakkan Kotak Pakai Tangan (AI)" aria-label="Kontrol Tangan">
+          🖐️ <span class="btn-label">Kontrol Tangan</span>
+        </button>
         <button id="btnFlipCam" class="icon-btn" title="Ganti Kamera (Depan/Belakang)" aria-label="Ganti Kamera">
           🔄 <span class="btn-label">Kamera</span>
         </button>
@@ -35,10 +40,13 @@
       <!-- Left / Top: Camera Stage -->
       <section class="stage-column">
         <div class="stage-frame" id="stageFrame">
-          <!-- Hidden video element for webcam stream -->
           <video id="videoEl" autoplay playsinline muted></video>
-          <!-- Live interactive canvas (video + filter + floating windows + rotating pets + action overlay) -->
           <canvas id="liveCanvas"></canvas>
+
+          <!-- Hand Tracking Status Pill -->
+          <div id="handStatusPill" class="hand-status-pill hidden">
+            <span id="handStatusText">🖐️ Arahkan tangan ke kamera untuk gerakkan kotak!</span>
+          </div>
 
           <!-- Countdown & Flash Overlays -->
           <div id="countdownOverlay" class="countdown-overlay hidden">
@@ -55,9 +63,9 @@
                 <span class="win-dots">_ □ ×</span>
               </div>
               <div class="start-card-body">
-                <div class="start-emoji">📸✨🐾</div>
-                <h2>Siap Foto Seru?</h2>
-                <p>Izinkan akses kamera untuk mulai pakai bingkai melayang, pet lucu berputar, dan aksi gokil!</p>
+                <div class="start-emoji">📸🖐️🐾</div>
+                <h2>Siap Foto Ala TokiCam?</h2>
+                <p>Gerakkan & miringkan kotak bingkai langsung pakai <strong>1 atau 2 tanganmu</strong> di udara, plus pet lucu berputar & tema bingkai keren!</p>
                 <button id="btnStartCamera" class="primary-cta">🎥 Nyalakan Kamera</button>
                 <p id="cameraErrorMsg" class="error-msg hidden"></p>
               </div>
@@ -69,6 +77,9 @@
             <span id="shotProgressText">Foto 1 / 3</span>
           </div>
         </div>
+
+        <!-- Live Captured Thumbnails Strip (visible during multi-shot) -->
+        <div id="liveThumbStrip" class="live-thumb-strip hidden"></div>
 
         <!-- Primary Shutter Controls -->
         <div class="shutter-bar">
@@ -101,10 +112,10 @@
           </div>
         </div>
 
-        <!-- Current Funny Action Banner (always visible if enabled) -->
+        <!-- Current Funny Action Banner -->
         <div id="liveActionBanner" class="live-action-banner">
           <span class="action-tag">AKSI LUCU:</span>
-          <span id="liveActionText">🫶 Buat bentuk hati di dalam bingkai melayang!</span>
+          <span id="liveActionText">🫶 Pegang kotak melayang pakai kedua tangan & buat bentuk hati!</span>
         </div>
       </section>
 
@@ -112,9 +123,9 @@
       <aside class="controls-column">
         <div class="tabs-nav" role="tablist">
           <button class="tab-btn active" data-tab="themes">🖼️ Bingkai</button>
-          <button class="tab-btn" data-tab="windows">🪟 Kotak Putar</button>
+          <button class="tab-btn" data-tab="windows">🪟 Kotak Tangan</button>
           <button class="tab-btn" data-tab="pets">🐾 Pet Lucu</button>
-          <button class="tab-btn" data-tab="filters">✨ Filter & Teks</button>
+          <button class="tab-btn" data-tab="filters">✨ Filter & Galeri</button>
         </div>
 
         <div class="tabs-body">
@@ -131,47 +142,69 @@
             </div>
 
             <div class="control-group">
-              <h3>🎨 Bingkai Tema & Teman</h3>
+              <h3>🎨 Bingkai Tema & Teman (8 Tema)</h3>
               <div class="theme-grid" id="themeOptions">
                 <button class="theme-card active" data-theme="tokicam-blue">
-                  <span class="theme-swatch" style="background: linear-gradient(135deg, #1b75d0, #59b2ff);"></span>
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #0a4da2, #59b2ff);"></span>
                   <span class="theme-name">TokiCam Y2K</span>
                 </button>
                 <button class="theme-card" data-theme="tokimart">
-                  <span class="theme-swatch" style="background: linear-gradient(135deg, #f6f6f0, #ff4d4d);"></span>
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #fff7ed, #e11d48);"></span>
                   <span class="theme-name">TokiMart ¥</span>
                 </button>
                 <button class="theme-card" data-theme="yellow-pop">
-                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffd43b, #20c997);"></span>
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffd43b, #14b8a6);"></span>
                   <span class="theme-name">Yellow Pop</span>
                 </button>
                 <button class="theme-card" data-theme="bestie-pastel">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #ff9ebb, #c8b6ff);"></span>
                   <span class="theme-name">Bestie Teman</span>
                 </button>
+                <button class="theme-card" data-theme="pet-party">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #bbf7d0, #fde68a);"></span>
+                  <span class="theme-name">Pet Party 🐾</span>
+                </button>
                 <button class="theme-card" data-theme="arcade-neon">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #1a103d, #00f5d4);"></span>
                   <span class="theme-name">Arcade Retro</span>
                 </button>
-                <button class="theme-card" data-theme="classic-film">
-                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffffff, #222222);"></span>
-                  <span class="theme-name">Film Minimal</span>
+                <button class="theme-card" data-theme="zine-news">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #f3f4f6, #111827);"></span>
+                  <span class="theme-name">Koran Y2K</span>
+                </button>
+                <button class="theme-card" data-theme="film-35mm">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #18181b, #f59e0b);"></span>
+                  <span class="theme-name">Film 35mm</span>
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- TAB 2: KOTAK MELAYANG / BINGKAI BERPUTAR -->
+          <!-- TAB 2: KOTAK MELAYANG & KONTROL TANGAN -->
           <div class="tab-panel" id="tab-windows">
             <div class="control-group">
               <div class="row-between">
-                <h3>🪟 Bingkai Melayang & Berputar</h3>
+                <h3>🪟 Bingkai Melayang & Kontrol Tangan</h3>
                 <label class="switch">
                   <input type="checkbox" id="toggleFloatingWindows" checked />
                   <span class="slider"></span>
                 </label>
               </div>
-              <p class="hint-text">Kotak mini retro yang melayang, bergerak, dan berputar di atas kamera (bisa digeser pakai jari/mouse!).</p>
+              <p class="hint-text">
+                <strong>Tips Tangan:</strong> Tunjukkan <strong>1 tangan</strong> (jepit jempol+telunjuk / telunjuk) untuk menggeser kotak, atau <strong>2 tangan</strong> untuk memegang, memiringkan & memperbesar kotak di udara!
+              </p>
+            </div>
+
+            <div class="control-group">
+              <h3>🎨 Gaya Bingkai Kotak Melayang</h3>
+              <div class="chip-grid" id="windowStyleOptions">
+                <button class="choice-chip active" data-wstyle="win98">💻 Win98 Retro</button>
+                <button class="choice-chip" data-wstyle="aqua">🫧 Y2K Aqua</button>
+                <button class="choice-chip" data-wstyle="kawaii">🎀 Kawaii Pink</button>
+                <button class="choice-chip" data-wstyle="mart">🏷️ TokiMart ¥</button>
+                <button class="choice-chip" data-wstyle="polaroid">📷 Polaroid</button>
+                <button class="choice-chip" data-wstyle="cyber">⚡ Cyber Neon</button>
+              </div>
             </div>
 
             <div class="control-group">
@@ -184,19 +217,15 @@
             </div>
 
             <div class="control-group">
-              <h3>🔢 Jumlah Kotak</h3>
+              <h3>🔢 Jumlah Kotak & Gaya Gerak</h3>
               <div class="chip-grid" id="windowCountOptions">
                 <button class="choice-chip" data-wcount="1">1 Kotak</button>
                 <button class="choice-chip active" data-wcount="2">2 Kotak</button>
                 <button class="choice-chip" data-wcount="3">3 Kotak</button>
               </div>
-            </div>
-
-            <div class="control-group">
-              <h3>🌀 Gaya Gerak & Putaran</h3>
-              <div class="chip-grid" id="windowMotionOptions">
+              <div class="chip-grid" id="windowMotionOptions" style="margin-top:8px;">
                 <button class="choice-chip active" data-wmotion="float-spin">🌊 Melayang + Putar</button>
-                <button class="choice-chip" data-wmotion="spin-fast">🌪️ Putar Cepat 360°</button>
+                <button class="choice-chip" data-wmotion="spin-fast">🌪️ Putar 360°</button>
                 <button class="choice-chip" data-wmotion="gentle">🎈 Goyang Santai</button>
               </div>
             </div>
@@ -212,7 +241,7 @@
                   <span class="slider"></span>
                 </label>
               </div>
-              <p class="hint-text">Pilih pet lucu yang ikut melompat, bergerak, dan berputar di atas fotomu!</p>
+              <p class="hint-text">Pet lucu akan melompat, berkedip, dan berputar di atas kamera (bisa juga digeser pakai jari/mouse!).</p>
             </div>
 
             <div class="control-group">
@@ -231,14 +260,14 @@
             <div class="control-group">
               <h3>💫 Mode Gerak Pet</h3>
               <div class="chip-grid" id="petMotionOptions">
-                <button class="choice-chip active" data-pmotion="orbit-bounce">🌀 Putar & Pantul</button>
+                <button class="choice-chip active" data-pmotion="top-parade">👑 Berputar di Atas</button>
+                <button class="choice-chip" data-pmotion="orbit-bounce">🌀 Putar & Pantul</button>
                 <button class="choice-chip" data-pmotion="spin360">🎡 Berputar 360°</button>
-                <button class="choice-chip" data-pmotion="top-parade">👑 Berputar di Atas</button>
               </div>
             </div>
           </div>
 
-          <!-- TAB 4: FILTER & CAPTION -->
+          <!-- TAB 4: FILTER & GALERI -->
           <div class="tab-panel" id="tab-filters">
             <div class="control-group">
               <h3>🌈 Filter Kamera</h3>
@@ -258,7 +287,7 @@
                 type="text"
                 id="customCaptionInput"
                 class="text-input"
-                maxlength="32"
+                maxlength="34"
                 placeholder="Contoh: Bestie Time! / Zahy & Friends"
                 value="TokiBox! Bestie Moment"
               />
@@ -296,9 +325,7 @@
     </div>
   </div>
 
-  <!-- Hidden offscreen canvases for clean compositing -->
   <canvas id="stripCanvas" class="hidden"></canvas>
-
   <script src="app.js"></script>
 </body>
 </html>
