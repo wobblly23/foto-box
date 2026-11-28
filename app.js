@@ -23,6 +23,7 @@
   const liveThumbStrip = document.getElementById('liveThumbStrip');
 
   const btnCapture = document.getElementById('btnCapture');
+  const btnClearHandBoxes = document.getElementById('btnClearHandBoxes');
   const btnResetSession = document.getElementById('btnResetSession');
   const timerSelect = document.getElementById('timerSelect');
   const btnActionToggle = document.getElementById('btnActionToggle');
@@ -58,9 +59,10 @@
     handControlOn: true,
     cameraReady: false,
 
-    layout: 'strip3', // strip3, grid4, strip4, single
+    layout: 'strip3', // strip3, grid4, strip4, hero3, grid6, single
     theme: 'tokicam-blue',
     filter: 'none',
+    particle: 'none', // none, sparkles, hearts, sakura
     caption: 'TokiBox! Bestie Moment',
 
     floatingWindowsOn: true,
@@ -118,7 +120,7 @@
   let lastHandTime = 0;
   let detectedHands = []; // Array of { x, y, pinch, palmX, palmY }
 
-  // Hand-created real-time box state
+  // Hand-created real-time box state (4-second auto-capture & pin!)
   const handBox = {
     active: false,
     opacity: 0,
@@ -129,12 +131,24 @@
     scale: 1,
     angle: 0,
     lastSeenTime: 0,
+    holdTime: 0,
+    cooldownUntil: 0,
     id: 0,
     title: 'my_favourite_memory.jpg',
     cropOffsetX: 0,
     cropOffsetY: 0,
     handControlled: true
   };
+
+  let savedHandBoxes = []; // Pinned mini-photo boxes captured after 4s hold!
+  let particles = Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 0.13) % 1,
+    y: (i * 0.19) % 1,
+    vy: 0.08 + (i % 4) * 0.03,
+    vx: ((i % 2 === 0 ? 1 : -1) * 0.03),
+    size: 16 + (i % 3) * 6,
+    phase: i * 0.8
+  }));
 
   // Web Audio API
   let audioCtx = null;
@@ -314,7 +328,10 @@
   function getCanvasFilterString(filterName) {
     switch (filterName) {
       case 'y2k-ccd': return 'contrast(1.16) saturate(1.28) sepia(0.14) brightness(1.04)';
-      case 'kawaii': return 'brightness(1.08) contrast(0.95) saturate(1.22) hue-rotate(-6deg)';
+      case 'kawaii': return 'brightness(1.08) contrast(0.95) saturate(1.24) hue-rotate(-6deg)';
+      case 'pastel-dream': return 'brightness(1.12) contrast(0.9) saturate(1.18) sepia(0.08)';
+      case 'vhs': return 'contrast(1.22) saturate(1.35) sepia(0.18) hue-rotate(-8deg)';
+      case 'rainbow': return 'saturate(1.65) contrast(1.12) brightness(1.06)';
       case 'cyber': return 'contrast(1.2) saturate(1.35) hue-rotate(12deg) brightness(1.02)';
       case 'bw': return 'grayscale(1) contrast(1.22) brightness(1.04)';
       case 'warm': return 'sepia(0.26) saturate(1.3) brightness(1.05)';
@@ -452,7 +469,9 @@
       (state.windowMode === 'memory' && state.capturedShots.length > 0) ||
       (state.windowMode === 'mixed' && state.capturedShots.length > 0 && win.id % 2 === 0);
 
-    if (useMemory) {
+    if (win.frozenCanvas) {
+      targetCtx.drawImage(win.frozenCanvas, ix, iy, iw, ih);
+    } else if (useMemory) {
       const shotIdx = state.capturedShots.length - 1 - (win.id % state.capturedShots.length);
       targetCtx.globalAlpha = 0.92;
       targetCtx.drawImage(state.capturedShots[shotIdx], ix, iy, iw, ih);
@@ -717,11 +736,34 @@
         }
         handBox.opacity = Math.min(1, handBox.opacity + dt * 6);
         handBox.lastSeenTime = animTime;
+
+        // 4-second auto-capture timer while holding 2 hands!
+        if (animTime > handBox.cooldownUntil) {
+          handBox.holdTime += dt;
+          if (handBox.holdTime >= 4.0) {
+            captureHandBoxMoment();
+            handBox.holdTime = 0;
+            handBox.cooldownUntil = animTime + 1.8;
+          }
+        }
       } else {
+        handBox.holdTime = Math.max(0, handBox.holdTime - dt * 2);
         // Hold briefly for 1.8s grace, then fade out if hands are lowered
         if (animTime - handBox.lastSeenTime > 1.8) {
           handBox.opacity = Math.max(0, handBox.opacity - dt * 2.5);
           if (handBox.opacity <= 0.01) handBox.active = false;
+        }
+      }
+    }
+
+    // Update live particles
+    if (state.particle !== 'none') {
+      for (const pt of particles) {
+        pt.y += pt.vy * dt;
+        pt.x += Math.sin(animTime * 2 + pt.phase) * 0.04 * dt;
+        if (pt.y > 1.08) {
+          pt.y = -0.06;
+          pt.x = Math.random();
         }
       }
     }
@@ -822,23 +864,119 @@
     }
   }
 
+    // Capture helper: freezes the exact region inside handBox into savedHandBoxes!
+  function captureHandBoxMoment() {
+    if (!state.cameraReady) return;
+    const w = liveCanvas.width;
+    const h = liveCanvas.height;
+
+    // Render clean base camera frame first
+    const base = document.createElement('canvas');
+    base.width = w;
+    base.height = h;
+    const bCtx = base.getContext('2d');
+    drawVideoCover(bCtx, w, h);
+
+    // Crop the region inside handBox
+    const boxW = Math.max(80, Math.round(handBox.nw * w));
+    const boxH = Math.max(60, Math.round(handBox.nh * h));
+    const frozen = document.createElement('canvas');
+    frozen.width = boxW;
+    frozen.height = boxH;
+    const fCtx = frozen.getContext('2d');
+
+    fCtx.save();
+    fCtx.translate(boxW / 2, boxH / 2);
+    fCtx.rotate(-handBox.angle);
+    fCtx.drawImage(base, -handBox.nx * w, -handBox.ny * h);
+    fCtx.restore();
+
+    playShutterSound();
+    triggerFlash();
+
+    savedHandBoxes.push({
+      id: savedHandBoxes.length,
+      nx: handBox.nx,
+      ny: handBox.ny,
+      nw: handBox.nw,
+      nh: handBox.nh,
+      scale: 1,
+      angle: handBox.angle,
+      title: WINDOW_TITLES[savedHandBoxes.length % WINDOW_TITLES.length],
+      frozenCanvas: frozen,
+      handControlled: false
+    });
+    if (savedHandBoxes.length > 4) savedHandBoxes.shift();
+    btnClearHandBoxes.classList.remove('hidden');
+  }
+
   function renderSceneToContext(targetCtx, w, h, showHandCursors) {
     targetCtx.clearRect(0, 0, w, h);
     drawVideoCover(targetCtx, w, h);
 
+    // Subtle filter overlays (VHS scanlines / Kawaii blush)
+    if (state.filter === 'vhs') {
+      targetCtx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+      for (let sy = 0; sy < h; sy += 6) {
+        targetCtx.fillRect(0, sy, w, 2);
+      }
+    } else if (state.filter === 'kawaii') {
+      const vg = targetCtx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.72);
+      vg.addColorStop(0, 'rgba(255,182,193,0)');
+      vg.addColorStop(1, 'rgba(255,105,180,0.22)');
+      targetCtx.fillStyle = vg;
+      targetCtx.fillRect(0, 0, w, h);
+    }
+
+    // 1. Pinned / Saved Hand Boxes (stay until session ends or cleared!)
     if (state.floatingWindowsOn) {
+      for (const sbox of savedHandBoxes) {
+        drawFloatingWindow(targetCtx, sbox, w, h);
+      }
+
       if (state.windowSpawnMode === 'hand-create') {
         if (handBox.active && handBox.opacity > 0.02) {
           targetCtx.save();
           targetCtx.globalAlpha = handBox.opacity;
           drawFloatingWindow(targetCtx, handBox, w, h);
           targetCtx.restore();
+
+          // Draw 4-second countdown pill ONLY on live preview
+          if (showHandCursors && handBox.holdTime > 0.15) {
+            const rem = Math.max(1, Math.ceil(4.0 - handBox.holdTime));
+            const px = handBox.nx * w;
+            const py = Math.max(26, handBox.ny * h - (handBox.nh * h) / 2 - 18);
+            targetCtx.save();
+            targetCtx.fillStyle = '#0f172a';
+            targetCtx.beginPath();
+            targetCtx.roundRect(px - 62, py - 14, 124, 28, 14);
+            targetCtx.fill();
+            targetCtx.fillStyle = '#fde047';
+            targetCtx.font = 'bold 13px "JetBrains Mono", monospace';
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(`⏳ Tahan: ${rem} dtk`, px, py);
+            targetCtx.restore();
+          }
         }
       } else {
         for (const win of floatingWindows) {
           drawFloatingWindow(targetCtx, win, w, h);
         }
       }
+    }
+
+    // 2. Live Particles (Sparkles / Hearts / Sakura)
+    if (state.particle !== 'none') {
+      const icon = state.particle === 'hearts' ? '💖' : state.particle === 'sakura' ? '🌸' : '✨';
+      targetCtx.save();
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      for (const pt of particles) {
+        targetCtx.font = `${pt.size}px sans-serif`;
+        targetCtx.fillText(icon, pt.x * w, pt.y * h);
+      }
+      targetCtx.restore();
     }
 
     if (state.petsOn) {
@@ -1178,6 +1316,57 @@
       stripCtx.strokeStyle = '#111827';
       stripCtx.lineWidth = 4;
       stripCtx.strokeRect(14, 14, totalW - 28, totalH - 28);
+    } else if (t === 'anime-manga') {
+      stripCtx.fillStyle = '#ffffff';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      // Manga halftone dots along edges
+      stripCtx.fillStyle = '#f472b6';
+      for (let my = 20; my < totalH; my += 26) {
+        stripCtx.beginPath();
+        stripCtx.arc(14, my, 5, 0, Math.PI * 2);
+        stripCtx.arc(totalW - 14, my + 12, 5, 0, Math.PI * 2);
+        stripCtx.fill();
+      }
+      stripCtx.font = 'bold 20px "Fredoka", sans-serif';
+      stripCtx.fillStyle = '#ec4899';
+      stripCtx.fillText('ドキドキ!', 10, totalH - 24);
+      stripCtx.fillText('キラキラ★', totalW - 110, 26);
+    } else if (t === 'cartoon-sky') {
+      const g = stripCtx.createLinearGradient(0, 0, 0, totalH);
+      g.addColorStop(0, '#38bdf8');
+      g.addColorStop(1, '#bae6fd');
+      stripCtx.fillStyle = g;
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.font = '26px sans-serif';
+      for (let cy = 35; cy < totalH; cy += 105) {
+        stripCtx.fillText('☁️', 8, cy);
+        stripCtx.fillText('⭐', totalW - 34, cy + 40);
+      }
+    } else if (t === 'magazine-cover') {
+      stripCtx.fillStyle = '#111827';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.strokeStyle = '#f43f5e';
+      stripCtx.lineWidth = 8;
+      stripCtx.strokeRect(12, 12, totalW - 24, totalH - 24);
+    } else if (t === 'balloon-party') {
+      stripCtx.fillStyle = '#fef9c3';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.font = '26px sans-serif';
+      for (let by = 40; by < totalH; by += 95) {
+        stripCtx.fillText('🎈', 8, by);
+        stripCtx.fillText('🎉', totalW - 34, by + 40);
+      }
+    } else if (t === 'love-xoxo') {
+      const g = stripCtx.createLinearGradient(0, 0, totalW, totalH);
+      g.addColorStop(0, '#ffe4e6');
+      g.addColorStop(1, '#fecdd3');
+      stripCtx.fillStyle = g;
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.font = '22px sans-serif';
+      for (let ly = 35; ly < totalH; ly += 85) {
+        stripCtx.fillText('💖', 10, ly);
+        stripCtx.fillText('💘', totalW - 34, ly + 36);
+      }
     } else {
       stripCtx.fillStyle = '#18181b';
       stripCtx.fillRect(0, 0, totalW, totalH);
@@ -1192,11 +1381,11 @@
     const dateStr = new Date().toLocaleDateString('id-ID', {
       day: '2-digit', month: 'short', year: 'numeric'
     });
-    const isDark = (t === 'tokicam-blue' || t === 'tokicam-maroon' || t === 'arcade-neon' || t === 'film-35mm');
+    const isDark = (t === 'tokicam-blue' || t === 'tokicam-maroon' || t === 'arcade-neon' || t === 'film-35mm' || t === 'magazine-cover');
     stripCtx.fillStyle = isDark ? '#ffffff' : '#0f172a';
     stripCtx.textBaseline = 'middle';
 
-    stripCtx.font = t === 'zine-news' ? 'bold 34px Georgia, serif' : 'bold 34px "Fredoka", sans-serif';
+    stripCtx.font = (t === 'zine-news' || t === 'magazine-cover') ? 'bold 34px Georgia, serif' : 'bold 34px "Fredoka", sans-serif';
     stripCtx.textAlign = 'left';
     let brandTitle = 'TOKIBOX! トキカメ';
     if (t === 'tokimart') brandTitle = 'TokiMart 🛒';
@@ -1206,6 +1395,11 @@
     else if (t === 'sakura-dream') brandTitle = 'SAKURA SNAP 🌸';
     else if (t === 'holo-y2k') brandTitle = 'HOLO Y2K ✦';
     else if (t === 'checker-pop') brandTitle = 'CHECKER CLUB 🏁';
+    else if (t === 'anime-manga') brandTitle = 'MANGA HERO! ✨';
+    else if (t === 'cartoon-sky') brandTitle = 'TOON SKY ☁️';
+    else if (t === 'magazine-cover') brandTitle = 'VOGUE BESTIE ★';
+    else if (t === 'balloon-party') brandTitle = 'PARTY TIME! 🎈';
+    else if (t === 'love-xoxo') brandTitle = 'XOXO LOVE 💖';
     stripCtx.fillText(brandTitle, padX, headerH / 2 + 6);
 
     stripCtx.font = 'bold 18px "JetBrains Mono", monospace';
@@ -1348,6 +1542,11 @@
   btnNewAction.addEventListener('click', nextRandomAction);
   btnCapture.addEventListener('click', startCaptureSession);
 
+  btnClearHandBoxes.addEventListener('click', () => {
+    savedHandBoxes = [];
+    btnClearHandBoxes.classList.add('hidden');
+  });
+
   btnResetSession.addEventListener('click', () => {
     state.capturedShots = [];
     renderLiveThumbStrip();
@@ -1457,6 +1656,14 @@
       document.querySelectorAll('#filterOptions .choice-chip').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.filter = btn.dataset.filter;
+    });
+  });
+
+  document.querySelectorAll('#particleOptions .choice-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#particleOptions .choice-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.particle = btn.dataset.particle;
     });
   });
 

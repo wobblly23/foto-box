@@ -106,6 +106,9 @@
             <button id="btnNewAction" class="pill-btn" title="Ganti Tantangan Aksi Lucu">
               🎲 Acak Aksi
             </button>
+            <button id="btnClearHandBoxes" class="pill-btn hidden" title="Hapus Kotak yang Sudah Tersimpan">
+              🗑️ Hapus Kotak
+            </button>
             <button id="btnResetSession" class="pill-btn hidden" title="Ulangi Sesi Foto">
               ↺ Ulang
             </button>
@@ -189,6 +192,26 @@
                 <button class="theme-card" data-theme="zine-news">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #f3f4f6, #111827);"></span>
                   <span class="theme-name">Koran Y2K</span>
+                </button>
+                <button class="theme-card" data-theme="anime-manga">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffffff, #ec4899);"></span>
+                  <span class="theme-name">Anime Manga</span>
+                </button>
+                <button class="theme-card" data-theme="cartoon-sky">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #38bdf8, #fef08a);"></span>
+                  <span class="theme-name">Animasi Awan</span>
+                </button>
+                <button class="theme-card" data-theme="magazine-cover">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #111827, #f43f5e);"></span>
+                  <span class="theme-name">Majalah Cover</span>
+                </button>
+                <button class="theme-card" data-theme="balloon-party">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #fef9c3, #fb7185, #60a5fa);"></span>
+                  <span class="theme-name">Balon Pesta 🎈</span>
+                </button>
+                <button class="theme-card" data-theme="love-xoxo">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffe4e6, #e11d48);"></span>
+                  <span class="theme-name">Cinta XOXO 💖</span>
                 </button>
                 <button class="theme-card" data-theme="film-35mm">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #18181b, #f59e0b);"></span>
@@ -297,14 +320,27 @@
           <!-- TAB 4: FILTER & GALERI -->
           <div class="tab-panel" id="tab-filters">
             <div class="control-group">
-              <h3>🌈 Filter Kamera</h3>
+              <h3>🌈 Filter Lucu & Efek Kamera</h3>
               <div class="chip-grid" id="filterOptions">
                 <button class="choice-chip active" data-filter="none">Normal</button>
                 <button class="choice-chip" data-filter="y2k-ccd">📼 Y2K CCD</button>
-                <button class="choice-chip" data-filter="kawaii">🌸 Kawaii Soft</button>
+                <button class="choice-chip" data-filter="kawaii">🌸 Kawaii Blush</button>
+                <button class="choice-chip" data-filter="pastel-dream">🫧 Dreamy Pastel</button>
+                <button class="choice-chip" data-filter="vhs">📺 Retro VHS</button>
+                <button class="choice-chip" data-filter="rainbow">🌈 Rainbow Pop</button>
                 <button class="choice-chip" data-filter="cyber">💎 Cyber Cool</button>
                 <button class="choice-chip" data-filter="bw">🖤 Retro B&amp;W</button>
                 <button class="choice-chip" data-filter="warm">☀️ Golden Film</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>✨ Efek Partikel Live</h3>
+              <div class="chip-grid" id="particleOptions">
+                <button class="choice-chip active" data-particle="none">Tanpa Partikel</button>
+                <button class="choice-chip" data-particle="sparkles">✨ Kilau Bintang</button>
+                <button class="choice-chip" data-particle="hearts">💖 Hujan Cinta</button>
+                <button class="choice-chip" data-particle="sakura">🌸 Kelopak Sakura</button>
               </div>
             </div>
 
