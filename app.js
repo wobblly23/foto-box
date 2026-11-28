@@ -536,17 +536,19 @@
 
   // Draw Cute Pet with sparkles
   function drawCutePet(targetCtx, pet, canvasW, canvasH) {
-    const size = Math.max(44, canvasW * 0.098) * pet.scale;
+    const size = Math.max(46, canvasW * 0.102) * (pet.scale || 1);
     const px = pet.nx * canvasW;
     const py = pet.ny * canvasH;
 
     targetCtx.save();
     targetCtx.translate(px, py);
     targetCtx.rotate(pet.angle);
+    targetCtx.scale(pet.scaleX || 1, pet.scaleY || 1);
 
-    targetCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
-    targetCtx.shadowBlur = 6;
-    targetCtx.shadowOffsetY = 3;
+    // Glossy white vinyl sticker shadow
+    targetCtx.shadowColor = 'rgba(15, 23, 42, 0.38)';
+    targetCtx.shadowBlur = 8;
+    targetCtx.shadowOffsetY = 4;
 
     const r = size * 0.44;
     targetCtx.lineWidth = 2.5;
@@ -725,6 +727,25 @@
       targetCtx.fill();
     }
 
+    // Sparkling anime eye catchlights + cute mini crown/bow accent
+    targetCtx.shadowColor = 'transparent';
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.beginPath();
+    targetCtx.arc(-r * 0.37, -r * 0.14, r * 0.045, 0, Math.PI * 2);
+    targetCtx.arc(r * 0.31, -r * 0.14, r * 0.045, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Cute mini floating pink heart/bow next to ear
+    targetCtx.fillStyle = '#f43f5e';
+    targetCtx.beginPath();
+    targetCtx.arc(r * 0.72, -r * 0.82, r * 0.14, 0, Math.PI * 2);
+    targetCtx.arc(r * 0.92, -r * 0.82, r * 0.14, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.fillStyle = '#fde047';
+    targetCtx.beginPath();
+    targetCtx.arc(r * 0.82, -r * 0.82, r * 0.08, 0, Math.PI * 2);
+    targetCtx.fill();
+
     targetCtx.restore();
   }
 
@@ -873,34 +894,55 @@
       }
     }
 
-    // Update pets
+    // Update pets with 5 dynamic motion modes
     for (const pet of petEntities) {
       if (dragTarget && dragTarget.kind === 'pet' && dragTarget.ref === pet) continue;
 
+      pet.scaleX = 1;
+      pet.scaleY = 1;
+
       if (state.petMotion === 'top-parade') {
+        pet.nx += pet.vx * dt * 1.15;
+        if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
+        if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
+        pet.ny = 0.13 + Math.sin(animTime * 3.8 + pet.phase) * 0.045;
+        pet.angle += dt * 2.8;
+        pet.scale = 1 + Math.sin(animTime * 4 + pet.phase) * 0.08;
+      } else if (state.petMotion === 'halo-orbit') {
+        const theta = animTime * 1.45 + pet.phase;
+        pet.nx = 0.5 + Math.cos(theta) * 0.34;
+        pet.ny = 0.5 + Math.sin(theta) * 0.30;
+        pet.angle = Math.sin(animTime * 4 + pet.phase) * 0.25;
+        pet.scale = 1 + Math.sin(animTime * 3 + pet.phase) * 0.1;
+      } else if (state.petMotion === 'squash-bounce') {
         pet.nx += pet.vx * dt * 1.1;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
         if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
-        pet.ny = 0.13 + Math.sin(animTime * 3.5 + pet.phase) * 0.045;
-        pet.angle += dt * 2.6;
-      } else if (state.petMotion === 'spin360') {
-        pet.nx += pet.vx * dt;
-        pet.ny += pet.vy * dt;
-        if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
-        if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
-        if (pet.ny < 0.12) { pet.ny = 0.12; pet.vy = Math.abs(pet.vy); }
-        if (pet.ny > 0.88) { pet.ny = 0.88; pet.vy = -Math.abs(pet.vy); }
-        pet.angle += dt * 3.4;
+        const jump = Math.abs(Math.sin(animTime * 4.2 + pet.phase));
+        pet.ny = 0.82 - jump * 0.58;
+        const squash = jump < 0.15 ? 1.22 : 0.94;
+        pet.scaleX = squash;
+        pet.scaleY = 2 - squash;
+        pet.angle = Math.sin(animTime * 4.2 + pet.phase) * 0.22;
+        pet.scale = 1;
+      } else if (state.petMotion === 'zigzag-fly') {
+        pet.nx += pet.vx * dt * 1.35;
+        if (pet.nx < 0.08) { pet.nx = 0.08; pet.vx = Math.abs(pet.vx); }
+        if (pet.nx > 0.92) { pet.nx = 0.92; pet.vx = -Math.abs(pet.vx); }
+        pet.ny = 0.5 + Math.sin(animTime * 3.2 + pet.phase) * 0.34;
+        pet.angle = Math.cos(animTime * 3.2 + pet.phase) * 0.4;
+        pet.scale = 1 + Math.sin(animTime * 5 + pet.phase) * 0.1;
       } else {
+        // spin360
         pet.nx += pet.vx * dt;
         pet.ny += pet.vy * dt;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
         if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
         if (pet.ny < 0.12) { pet.ny = 0.12; pet.vy = Math.abs(pet.vy); }
         if (pet.ny > 0.88) { pet.ny = 0.88; pet.vy = -Math.abs(pet.vy); }
-        pet.angle = Math.sin(animTime * 3 + pet.phase) * 0.35;
+        pet.angle += dt * 3.6;
+        pet.scale = 1 + Math.sin(animTime * 4 + pet.phase) * 0.08;
       }
-      pet.scale = 1 + Math.sin(animTime * 4 + pet.phase) * 0.08;
     }
   }
 
@@ -999,6 +1041,80 @@
       chip.appendChild(del);
       savedBoxesList.appendChild(chip);
     });
+  }
+
+  // Custom Vector Particle Renderer (Glowing Y2K Sparkles, Glossy Hearts, Sakura, Bubbles, Confetti)
+  function drawVectorParticle(targetCtx, pt, w, h) {
+    const px = pt.x * w;
+    const py = pt.y * h;
+    const s = pt.size * 0.72;
+    const rot = animTime * 1.8 + pt.phase;
+    const type = state.particle;
+
+    targetCtx.save();
+    targetCtx.translate(px, py);
+    targetCtx.rotate(rot);
+
+    if (type === 'sparkles') {
+      const tw = 0.75 + Math.sin(animTime * 5 + pt.phase) * 0.35;
+      targetCtx.scale(tw, tw);
+      targetCtx.shadowColor = '#fde047';
+      targetCtx.shadowBlur = 12;
+      targetCtx.fillStyle = pt.phase % 2 > 1 ? '#fef08a' : '#ffffff';
+      targetCtx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2;
+        targetCtx.lineTo(Math.cos(ang) * s, Math.sin(ang) * s);
+        targetCtx.lineTo(Math.cos(ang + Math.PI / 4) * s * 0.28, Math.sin(ang + Math.PI / 4) * s * 0.28);
+      }
+      targetCtx.closePath();
+      targetCtx.fill();
+    } else if (type === 'hearts') {
+      const hs = s * 0.75;
+      targetCtx.shadowColor = 'rgba(244, 63, 94, 0.5)';
+      targetCtx.shadowBlur = 8;
+      const g = targetCtx.createLinearGradient(0, -hs, 0, hs);
+      g.addColorStop(0, '#fb7185');
+      g.addColorStop(1, '#e11d48');
+      targetCtx.fillStyle = g;
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, hs * 0.35);
+      targetCtx.bezierCurveTo(-hs, -hs * 0.35, -hs * 0.55, -hs, 0, -hs * 0.35);
+      targetCtx.bezierCurveTo(hs * 0.55, -hs, hs, -hs * 0.35, 0, hs * 0.35);
+      targetCtx.fill();
+      targetCtx.fillStyle = 'rgba(255,255,255,0.65)';
+      targetCtx.beginPath();
+      targetCtx.arc(-hs * 0.28, -hs * 0.36, hs * 0.14, 0, Math.PI * 2);
+      targetCtx.fill();
+    } else if (type === 'sakura') {
+      const g = targetCtx.createLinearGradient(-s, -s, s, s);
+      g.addColorStop(0, '#fbcfe8');
+      g.addColorStop(1, '#f472b6');
+      targetCtx.fillStyle = g;
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -s * 0.75);
+      targetCtx.quadraticCurveTo(s * 0.7, -s * 0.2, 0, s * 0.75);
+      targetCtx.quadraticCurveTo(-s * 0.7, -s * 0.2, 0, -s * 0.75);
+      targetCtx.fill();
+    } else if (type === 'bubbles') {
+      targetCtx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
+      targetCtx.lineWidth = 2;
+      targetCtx.fillStyle = 'rgba(240, 249, 255, 0.18)';
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = 'rgba(255,255,255,0.85)';
+      targetCtx.beginPath();
+      targetCtx.arc(-s * 0.26, -s * 0.26, s * 0.16, 0, Math.PI * 2);
+      targetCtx.fill();
+    } else if (type === 'confetti') {
+      const cols = ['#f43f5e', '#fde047', '#38bdf8', '#4ade80', '#c084fc'];
+      targetCtx.fillStyle = cols[Math.floor(pt.phase * 3) % cols.length];
+      targetCtx.fillRect(-s * 0.55, -s * 0.22, s * 1.1, s * 0.44);
+    }
+
+    targetCtx.restore();
   }
 
   // Draw Aesthetic Live Selected Theme Frame Overlay on Camera Stage
@@ -1148,17 +1264,11 @@
       }
     }
 
-    // 2. Live Particles (Sparkles / Hearts / Sakura)
+    // 2. Custom Glowing Vector Particles (No basic system emojis!)
     if (state.particle !== 'none') {
-      const icon = state.particle === 'hearts' ? '💖' : state.particle === 'sakura' ? '🌸' : '✨';
-      targetCtx.save();
-      targetCtx.textAlign = 'center';
-      targetCtx.textBaseline = 'middle';
       for (const pt of particles) {
-        targetCtx.font = `${pt.size}px sans-serif`;
-        targetCtx.fillText(icon, pt.x * w, pt.y * h);
+        drawVectorParticle(targetCtx, pt, w, h);
       }
-      targetCtx.restore();
     }
 
     if (state.petsOn) {
