@@ -122,18 +122,19 @@
   let lastHandTime = 0;
   let detectedHands = []; // Array of { x, y, pinch, palmX, palmY }
 
-  // Hand-created real-time box state (4-second auto-capture & pin!)
+  // Hand-created real-time box state (forming with 2 hands -> parked for 4s head-in -> captured!)
   const handBox = {
     active: false,
+    phase: 'idle', // idle | forming | parked
     opacity: 0,
     nx: 0.5,
     ny: 0.5,
-    nw: 0.22,
-    nh: 0.18,
+    nw: 0.28,
+    nh: 0.24,
     scale: 1,
     angle: 0,
     lastSeenTime: 0,
-    holdTime: 0,
+    parkTimer: 0,
     cooldownUntil: 0,
     id: 0,
     title: 'my_favourite_memory.jpg',
@@ -435,41 +436,53 @@
       titleLabel = '✨ bestie snap'; rightBtns = '♡';
     }
 
-    // Frame outer border (hollow / thin so it never looks clunky)
-    const frameThick = Math.max(4, Math.round(ww * 0.022));
+    // Frame outer border (crisp, glossy, aesthetic Y2K glass frame)
+    const frameThick = Math.max(4, Math.round(ww * 0.02));
+    const rad = style === 'polaroid' ? 2 : 8;
     ix = -ww / 2 + frameThick;
     iy = -wh / 2 + barH;
     iw = ww - frameThick * 2;
     ih = wh - barH - frameThick;
 
-    // Draw thin frame body (border only, leaving center clear for glass/content)
-    targetCtx.fillStyle = style === 'polaroid' ? '#ffffff' : 'rgba(226, 232, 240, 0.88)';
-    // Top bar
-    const grad = targetCtx.createLinearGradient(-ww / 2, 0, ww / 2, 0);
+    // Subtle outer glow
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, rad);
+    targetCtx.strokeStyle = win.phase === 'parked' ? '#fde047' : borderCol;
+    targetCtx.lineWidth = frameThick * 1.4;
+    targetCtx.stroke();
+    targetCtx.restore();
+
+    // Glossy top titlebar
+    const grad = targetCtx.createLinearGradient(-ww / 2, -wh / 2, ww / 2, -wh / 2 + barH);
     grad.addColorStop(0, barStart);
     grad.addColorStop(1, barEnd);
     targetCtx.fillStyle = grad;
-    targetCtx.fillRect(-ww / 2, -wh / 2, ww, barH);
+    targetCtx.beginPath();
+    targetCtx.roundRect(-ww / 2, -wh / 2, ww, barH, [rad, rad, 0, 0]);
+    targetCtx.fill();
 
-    // Left, Right, Bottom thin edges
-    targetCtx.fillStyle = borderCol;
-    targetCtx.fillRect(-ww / 2, -wh / 2 + barH, frameThick, wh - barH);
-    targetCtx.fillRect(ww / 2 - frameThick, -wh / 2 + barH, frameThick, wh - barH);
-    targetCtx.fillRect(-ww / 2, wh / 2 - frameThick, ww, frameThick);
+    // Glossy top highlight strip
+    targetCtx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    targetCtx.beginPath();
+    targetCtx.roundRect(-ww / 2 + 2, -wh / 2 + 1, ww - 4, barH * 0.42, [rad, rad, 0, 0]);
+    targetCtx.fill();
 
     targetCtx.shadowColor = 'transparent';
     targetCtx.lineWidth = 1.5;
-    targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
-    targetCtx.strokeRect(-ww / 2, -wh / 2, ww, wh);
+    targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+    targetCtx.beginPath();
+    targetCtx.roundRect(-ww / 2, -wh / 2, ww, wh, rad);
+    targetCtx.stroke();
 
-    // Titlebar text
+    // Titlebar text + mini window buttons
     targetCtx.fillStyle = style === 'polaroid' ? '#0f172a' : '#ffffff';
-    targetCtx.font = `bold ${Math.max(9, Math.round(barH * 0.56))}px "JetBrains Mono", monospace`;
+    targetCtx.font = `bold ${Math.max(9, Math.round(barH * 0.54))}px "JetBrains Mono", monospace`;
     targetCtx.textBaseline = 'middle';
     targetCtx.textAlign = 'left';
-    targetCtx.fillText(titleLabel, -ww / 2 + 6, -wh / 2 + barH / 2);
+    targetCtx.fillText(titleLabel, -ww / 2 + 8, -wh / 2 + barH / 2 + 1);
     targetCtx.textAlign = 'right';
-    targetCtx.fillText(rightBtns, ww / 2 - 6, -wh / 2 + barH / 2);
+    targetCtx.fillText(rightBtns, ww / 2 - 8, -wh / 2 + barH / 2 + 1);
 
     // Inner content area
     targetCtx.save();
@@ -716,9 +729,11 @@
     // Reset handControlled flags
     floatingWindows.forEach(w => (w.handControlled = false));
 
-    // Real-time Two-Hand Box Creation Mode
+    // Real-time Two-Hand Box Creation Flow:
+    // 1) 2 hands present -> 'forming' (follows hands, scales & tilts)
+    // 2) Hands lowered   -> 'parked' (STAYS STILL in place for 4s so you can move your head inside & capture!)
     if (state.floatingWindowsOn && state.windowSpawnMode === 'hand-create') {
-      if (state.handControlOn && detectedHands.length >= 2) {
+      if (state.handControlOn && detectedHands.length >= 2 && animTime > handBox.cooldownUntil) {
         const h1 = detectedHands[0];
         const h2 = detectedHands[1];
         const midX = (h1.palmX + h2.palmX) / 2;
@@ -729,14 +744,14 @@
         if (ang > Math.PI / 2) ang -= Math.PI;
         if (ang < -Math.PI / 2) ang += Math.PI;
 
-        const targetW = Math.max(0.16, Math.min(0.78, Math.abs(dx) * 1.18));
-        const targetH = Math.max(0.14, Math.min(0.66, Math.max(Math.abs(dy) * 1.15, targetW * 0.78)));
+        const targetW = Math.max(0.18, Math.min(0.80, Math.abs(dx) * 1.18));
+        const targetH = Math.max(0.16, Math.min(0.68, Math.max(Math.abs(dy) * 1.15, targetW * 0.78)));
 
         if (!handBox.active) {
           handBox.nx = midX;
           handBox.ny = midY;
-          handBox.nw = targetW * 0.5;
-          handBox.nh = targetH * 0.5;
+          handBox.nw = targetW * 0.6;
+          handBox.nh = targetH * 0.6;
           handBox.angle = ang;
           handBox.active = true;
         } else {
@@ -746,24 +761,27 @@
           handBox.nh += (targetH - handBox.nh) * 0.35;
           handBox.angle += (ang - handBox.angle) * 0.35;
         }
+        handBox.phase = 'forming';
+        handBox.parkTimer = 0;
         handBox.opacity = Math.min(1, handBox.opacity + dt * 6);
         handBox.lastSeenTime = animTime;
-
-        // 4-second auto-capture timer while holding 2 hands!
-        if (animTime > handBox.cooldownUntil) {
-          handBox.holdTime += dt;
-          if (handBox.holdTime >= 4.0) {
-            captureHandBoxMoment();
-            handBox.holdTime = 0;
-            handBox.cooldownUntil = animTime + 1.8;
-          }
+      } else if (handBox.active) {
+        // Hands removed -> PARK the box right there and count down 4s for user to step/move head inside!
+        if (handBox.phase === 'forming') {
+          handBox.phase = 'parked';
+          handBox.parkTimer = 0;
         }
-      } else {
-        handBox.holdTime = Math.max(0, handBox.holdTime - dt * 2);
-        // Hold briefly for 1.8s grace, then fade out if hands are lowered
-        if (animTime - handBox.lastSeenTime > 1.8) {
-          handBox.opacity = Math.max(0, handBox.opacity - dt * 2.5);
-          if (handBox.opacity <= 0.01) handBox.active = false;
+        if (handBox.phase === 'parked') {
+          handBox.parkTimer += dt;
+          handBox.opacity = 1;
+          if (handBox.parkTimer >= 4.0) {
+            captureHandBoxMoment();
+            handBox.active = false;
+            handBox.phase = 'idle';
+            handBox.parkTimer = 0;
+            handBox.opacity = 0;
+            handBox.cooldownUntil = animTime + 1.5;
+          }
         }
       }
     }
@@ -953,21 +971,24 @@
           drawFloatingWindow(targetCtx, handBox, w, h);
           targetCtx.restore();
 
-          // Draw 4-second countdown pill ONLY on live preview
-          if (showHandCursors && handBox.holdTime > 0.15) {
-            const rem = Math.max(1, Math.ceil(4.0 - handBox.holdTime));
+          // Draw 4-second countdown pill when parked so user can move head inside!
+          if (showHandCursors && handBox.phase === 'parked') {
+            const rem = Math.max(1, Math.ceil(4.0 - handBox.parkTimer));
             const px = handBox.nx * w;
-            const py = Math.max(26, handBox.ny * h - (handBox.nh * h) / 2 - 18);
+            const py = Math.max(26, handBox.ny * h - (handBox.nh * h) / 2 - 20);
             targetCtx.save();
             targetCtx.fillStyle = '#0f172a';
             targetCtx.beginPath();
-            targetCtx.roundRect(px - 62, py - 14, 124, 28, 14);
+            targetCtx.roundRect(px - 96, py - 15, 192, 30, 15);
             targetCtx.fill();
+            targetCtx.strokeStyle = '#fde047';
+            targetCtx.lineWidth = 2;
+            targetCtx.stroke();
             targetCtx.fillStyle = '#fde047';
             targetCtx.font = 'bold 13px "JetBrains Mono", monospace';
             targetCtx.textAlign = 'center';
             targetCtx.textBaseline = 'middle';
-            targetCtx.fillText(`⏳ Tahan: ${rem} dtk`, px, py);
+            targetCtx.fillText(`🎯 Masuk ke kotak! ${rem} dtk`, px, py);
             targetCtx.restore();
           }
         }
