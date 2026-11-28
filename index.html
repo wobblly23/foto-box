@@ -6,40 +6,50 @@
   <title>Z-BOX! — Photobooth Y2K, Hand-Control & Cute Pets</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <!-- MediaPipe Hands for real-time hand gesture control of floating frames -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Retro Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-badge">Z-BOX!</span>
-        <span class="brand-jp">ゼッドボックス</span>
+    <!-- Retro Newspaper Masthead -->
+    <header class="masthead">
+      <div class="masthead-ticker">
+        <span>★ Z-BOX! CHRONICLE ★</span>
+        <span>EDISI RETRO Y2K</span>
+        <span>HAND-FRAME &amp; KAWAII PETS</span>
       </div>
-      <div class="topbar-actions">
-        <label class="mini-select-wrap" title="Resolusi Kamera">
-          <span>🎥</span>
-          <select id="resolutionSelect">
-            <option value="720">HD 720p</option>
-            <option value="1080" selected>FHD 1080p</option>
-            <option value="2160">Ultra 4K</option>
-          </select>
-        </label>
-        <button id="btnHandControl" class="icon-btn active" title="Gerakkan Kotak Pakai Tangan (AI)" aria-label="Kontrol Tangan">
-          🖐️ <span class="btn-label">Kontrol Tangan</span>
-        </button>
-        <button id="btnFlipCam" class="icon-btn" title="Ganti Kamera (Depan/Belakang)" aria-label="Ganti Kamera">
-          🔄 <span class="btn-label">Kamera</span>
-        </button>
-        <button id="btnMirror" class="icon-btn active" title="Mirror Kamera" aria-label="Mirror">
-          🪞 <span class="btn-label">Mirror</span>
-        </button>
-        <button id="btnSound" class="icon-btn active" title="Suara Efek" aria-label="Suara">
-          🔊 <span class="btn-label">Suara</span>
-        </button>
+      <div class="masthead-main">
+        <div class="brand">
+          <span class="brand-badge">Z-BOX!</span>
+          <div class="brand-titles">
+            <h1 class="newspaper-title">THE Z-BOX TIMES</h1>
+            <span class="brand-jp">ゼッドボックス • FOTOBOX EDITION</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <label class="mini-select-wrap" title="Resolusi Kamera">
+            <span>🎥</span>
+            <select id="resolutionSelect">
+              <option value="720">HD 720p</option>
+              <option value="1080" selected>FHD 1080p</option>
+              <option value="2160">Ultra 4K</option>
+            </select>
+          </label>
+          <button id="btnHandControl" class="icon-btn active" title="Gerakkan Kotak Pakai Tangan (AI)" aria-label="Kontrol Tangan">
+            🖐️ <span class="btn-label">Tangan</span>
+          </button>
+          <button id="btnFlipCam" class="icon-btn" title="Ganti Kamera (Depan/Belakang)" aria-label="Ganti Kamera">
+            🔄 <span class="btn-label">Kamera</span>
+          </button>
+          <button id="btnMirror" class="icon-btn active" title="Mirror Kamera" aria-label="Mirror">
+            🪞 <span class="btn-label">Mirror</span>
+          </button>
+          <button id="btnSound" class="icon-btn active" title="Suara Efek" aria-label="Suara">
+            🔊 <span class="btn-label">Suara</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -164,7 +174,7 @@
             </div>
 
             <div class="control-group">
-              <h3>🎨 Bingkai Tema & Latar (11 Tema)</h3>
+              <h3>🎨 Bingkai Tema &amp; Latar (17 Tema)</h3>
               <div class="theme-grid" id="themeOptions">
                 <button class="theme-card active" data-theme="tokicam-blue">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #0a4da2, #59b2ff);"></span>
