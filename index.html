@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TokiBox! — Photobooth Y2K & Cute Pets</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Retro Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">TOKIBOX!</span>
+        <span class="brand-jp">トキボックス</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnFlipCam" class="icon-btn" title="Ganti Kamera (Depan/Belakang)" aria-label="Ganti Kamera">
+          🔄 <span class="btn-label">Kamera</span>
+        </button>
+        <button id="btnMirror" class="icon-btn active" title="Mirror Kamera" aria-label="Mirror">
+          🪞 <span class="btn-label">Mirror</span>
+        </button>
+        <button id="btnSound" class="icon-btn active" title="Suara Efek" aria-label="Suara">
+          🔊 <span class="btn-label">Suara</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Top: Camera Stage -->
+      <section class="stage-column">
+        <div class="stage-frame" id="stageFrame">
+          <!-- Hidden video element for webcam stream -->
+          <video id="videoEl" autoplay playsinline muted></video>
+          <!-- Live interactive canvas (video + filter + floating windows + rotating pets + action overlay) -->
+          <canvas id="liveCanvas"></canvas>
+
+          <!-- Countdown & Flash Overlays -->
+          <div id="countdownOverlay" class="countdown-overlay hidden">
+            <div id="actionPromptBadge" class="action-prompt-badge"></div>
+            <div id="countdownNumber" class="countdown-number">3</div>
+          </div>
+          <div id="flashOverlay" class="flash-overlay"></div>
+
+          <!-- Camera Permission / Start Overlay -->
+          <div id="cameraStartOverlay" class="camera-start-overlay">
+            <div class="start-card">
+              <div class="start-window-bar">
+                <span>tokibox_cam.exe</span>
+                <span class="win-dots">_ □ ×</span>
+              </div>
+              <div class="start-card-body">
+                <div class="start-emoji">📸✨🐾</div>
+                <h2>Siap Foto Seru?</h2>
+                <p>Izinkan akses kamera untuk mulai pakai bingkai melayang, pet lucu berputar, dan aksi gokil!</p>
+                <button id="btnStartCamera" class="primary-cta">🎥 Nyalakan Kamera</button>
+                <p id="cameraErrorMsg" class="error-msg hidden"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Shot Progress Pill -->
+          <div id="shotProgressPill" class="shot-progress-pill hidden">
+            <span id="shotProgressText">Foto 1 / 3</span>
+          </div>
+        </div>
+
+        <!-- Primary Shutter Controls -->
+        <div class="shutter-bar">
+          <div class="shutter-left">
+            <label class="mini-select-wrap" title="Timer Hitung Mundur">
+              <span>⏱️</span>
+              <select id="timerSelect">
+                <option value="3" selected>3 dtk</option>
+                <option value="5">5 dtk</option>
+                <option value="1">1 dtk</option>
+                <option value="0">Langsung</option>
+              </select>
+            </label>
+            <button id="btnActionToggle" class="pill-btn active" title="Tampilkan Tantangan Aksi Lucu">
+              😜 Aksi Lucu: ON
+            </button>
+          </div>
+
+          <button id="btnCapture" class="shutter-btn" disabled aria-label="Ambil Foto">
+            <span class="shutter-inner"></span>
+          </button>
+
+          <div class="shutter-right">
+            <button id="btnNewAction" class="pill-btn" title="Ganti Tantangan Aksi Lucu">
+              🎲 Acak Aksi
+            </button>
+            <button id="btnResetSession" class="pill-btn hidden" title="Ulangi Sesi Foto">
+              ↺ Ulang
+            </button>
+          </div>
+        </div>
+
+        <!-- Current Funny Action Banner (always visible if enabled) -->
+        <div id="liveActionBanner" class="live-action-banner">
+          <span class="action-tag">AKSI LUCU:</span>
+          <span id="liveActionText">🫶 Buat bentuk hati di dalam bingkai melayang!</span>
+        </div>
+      </section>
+
+      <!-- Right / Bottom: Customization Controls -->
+      <aside class="controls-column">
+        <div class="tabs-nav" role="tablist">
+          <button class="tab-btn active" data-tab="themes">🖼️ Bingkai</button>
+          <button class="tab-btn" data-tab="windows">🪟 Kotak Putar</button>
+          <button class="tab-btn" data-tab="pets">🐾 Pet Lucu</button>
+          <button class="tab-btn" data-tab="filters">✨ Filter & Teks</button>
+        </div>
+
+        <div class="tabs-body">
+          <!-- TAB 1: BINGKAI TEMA & LAYOUT -->
+          <div class="tab-panel active" id="tab-themes">
+            <div class="control-group">
+              <h3>📐 Pilih Layout Foto</h3>
+              <div class="chip-grid" id="layoutOptions">
+                <button class="choice-chip active" data-layout="strip3">🎞️ 3-Strip (TokiCam)</button>
+                <button class="choice-chip" data-layout="grid4">🛒 2x2 Grid (TokiMart)</button>
+                <button class="choice-chip" data-layout="strip4">📸 4-Strip Classic</button>
+                <button class="choice-chip" data-layout="single">🖼️ 1 Foto Besar</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>🎨 Bingkai Tema & Teman</h3>
+              <div class="theme-grid" id="themeOptions">
+                <button class="theme-card active" data-theme="tokicam-blue">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #1b75d0, #59b2ff);"></span>
+                  <span class="theme-name">TokiCam Y2K</span>
+                </button>
+                <button class="theme-card" data-theme="tokimart">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #f6f6f0, #ff4d4d);"></span>
+                  <span class="theme-name">TokiMart ¥</span>
+                </button>
+                <button class="theme-card" data-theme="yellow-pop">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffd43b, #20c997);"></span>
+                  <span class="theme-name">Yellow Pop</span>
+                </button>
+                <button class="theme-card" data-theme="bestie-pastel">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ff9ebb, #c8b6ff);"></span>
+                  <span class="theme-name">Bestie Teman</span>
+                </button>
+                <button class="theme-card" data-theme="arcade-neon">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #1a103d, #00f5d4);"></span>
+                  <span class="theme-name">Arcade Retro</span>
+                </button>
+                <button class="theme-card" data-theme="classic-film">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffffff, #222222);"></span>
+                  <span class="theme-name">Film Minimal</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: KOTAK MELAYANG / BINGKAI BERPUTAR -->
+          <div class="tab-panel" id="tab-windows">
+            <div class="control-group">
+              <div class="row-between">
+                <h3>🪟 Bingkai Melayang & Berputar</h3>
+                <label class="switch">
+                  <input type="checkbox" id="toggleFloatingWindows" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <p class="hint-text">Kotak mini retro yang melayang, bergerak, dan berputar di atas kamera (bisa digeser pakai jari/mouse!).</p>
+            </div>
+
+            <div class="control-group">
+              <h3>🎞️ Isi Kotak Melayang</h3>
+              <div class="chip-grid" id="windowContentOptions">
+                <button class="choice-chip active" data-wmode="mixed">✨ Campur (Live + Foto)</button>
+                <button class="choice-chip" data-wmode="live">📹 Live Kamera</button>
+                <button class="choice-chip" data-wmode="memory">🖼️ Foto Sebelumnya</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>🔢 Jumlah Kotak</h3>
+              <div class="chip-grid" id="windowCountOptions">
+                <button class="choice-chip" data-wcount="1">1 Kotak</button>
+                <button class="choice-chip active" data-wcount="2">2 Kotak</button>
+                <button class="choice-chip" data-wcount="3">3 Kotak</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>🌀 Gaya Gerak & Putaran</h3>
+              <div class="chip-grid" id="windowMotionOptions">
+                <button class="choice-chip active" data-wmotion="float-spin">🌊 Melayang + Putar</button>
+                <button class="choice-chip" data-wmotion="spin-fast">🌪️ Putar Cepat 360°</button>
+                <button class="choice-chip" data-wmotion="gentle">🎈 Goyang Santai</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: PET LUCU BERPUTAR & BERGERAK -->
+          <div class="tab-panel" id="tab-pets">
+            <div class="control-group">
+              <div class="row-between">
+                <h3>🐾 Pet Lucu Bergerak & Berputar</h3>
+                <label class="switch">
+                  <input type="checkbox" id="togglePets" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <p class="hint-text">Pilih pet lucu yang ikut melompat, bergerak, dan berputar di atas fotomu!</p>
+            </div>
+
+            <div class="control-group">
+              <h3>🐱 Pilih Pet Favorit (Bisa Banyak!)</h3>
+              <div class="pet-grid" id="petSelectorGrid">
+                <button class="pet-chip active" data-pet="cat">🐱 Kucing</button>
+                <button class="pet-chip active" data-pet="dog">🐶 Shiba</button>
+                <button class="pet-chip active" data-pet="bunny">🐰 Kelinci</button>
+                <button class="pet-chip" data-pet="frog">🐸 Kodok</button>
+                <button class="pet-chip" data-pet="bear">🐻 Beruang</button>
+                <button class="pet-chip" data-pet="chick">🐥 Anak Ayam</button>
+                <button class="pet-chip" data-pet="alien">👾 Alien Y2K</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>💫 Mode Gerak Pet</h3>
+              <div class="chip-grid" id="petMotionOptions">
+                <button class="choice-chip active" data-pmotion="orbit-bounce">🌀 Putar & Pantul</button>
+                <button class="choice-chip" data-pmotion="spin360">🎡 Berputar 360°</button>
+                <button class="choice-chip" data-pmotion="top-parade">👑 Berputar di Atas</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: FILTER & CAPTION -->
+          <div class="tab-panel" id="tab-filters">
+            <div class="control-group">
+              <h3>🌈 Filter Kamera</h3>
+              <div class="chip-grid" id="filterOptions">
+                <button class="choice-chip active" data-filter="none">Normal</button>
+                <button class="choice-chip" data-filter="y2k-ccd">📼 Y2K CCD</button>
+                <button class="choice-chip" data-filter="kawaii">🌸 Kawaii Soft</button>
+                <button class="choice-chip" data-filter="cyber">💎 Cyber Cool</button>
+                <button class="choice-chip" data-filter="bw">🖤 Retro B&amp;W</button>
+                <button class="choice-chip" data-filter="warm">☀️ Golden Film</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>✏️ Teks / Nama Teman di Bingkai</h3>
+              <input
+                type="text"
+                id="customCaptionInput"
+                class="text-input"
+                maxlength="32"
+                placeholder="Contoh: Bestie Time! / Zahy & Friends"
+                value="TokiBox! Bestie Moment"
+              />
+            </div>
+
+            <div class="control-group">
+              <h3>🖼️ Galeri Sesi Ini</h3>
+              <div id="sessionGallery" class="session-gallery">
+                <p class="hint-text">Belum ada hasil foto. Ambil foto dulu ya!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Result Modal -->
+  <div id="resultModal" class="result-modal hidden" role="dialog" aria-modal="true">
+    <div class="result-window">
+      <div class="start-window-bar">
+        <span>✨ hasil_fotobox_kamu.png</span>
+        <button id="btnCloseResult" class="win-close-btn" aria-label="Tutup">×</button>
+      </div>
+      <div class="result-body">
+        <div class="result-preview-wrap">
+          <img id="resultPreviewImg" alt="Hasil Foto Box" />
+        </div>
+        <div class="result-actions">
+          <button id="btnDownloadResult" class="primary-cta">⬇️ Download PNG</button>
+          <button id="btnShareResult" class="secondary-cta">📤 Bagikan (HP/WA)</button>
+          <button id="btnRetakeAll" class="ghost-cta">📸 Foto Lagi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden offscreen canvases for clean compositing -->
+  <canvas id="stripCanvas" class="hidden"></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>
