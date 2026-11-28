@@ -26,6 +26,11 @@
   const btnCapture = document.getElementById('btnCapture');
   const btnClearHandBoxes = document.getElementById('btnClearHandBoxes');
   const btnResetSession = document.getElementById('btnResetSession');
+  const activeThemeLabel = document.getElementById('activeThemeLabel');
+  const boxControlBar = document.getElementById('boxControlBar');
+  const btnCaptureHandBox = document.getElementById('btnCaptureHandBox');
+  const savedBoxesList = document.getElementById('savedBoxesList');
+  const toggleAutoCaptureBox = document.getElementById('toggleAutoCaptureBox');
   const timerSelect = document.getElementById('timerSelect');
   const btnActionToggle = document.getElementById('btnActionToggle');
   const btnNewAction = document.getElementById('btnNewAction');
@@ -69,6 +74,7 @@
 
     floatingWindowsOn: true,
     windowSpawnMode: 'hand-create', // hand-create | always
+    autoCaptureBox: false, // Default false so it never shoots an empty box unexpectedly!
     windowStyle: 'win98', // win98, aqua, kawaii, mart, polaroid, cyber
     windowMode: 'glass', // glass, mixed, live, memory
     windowCount: 2,
@@ -766,21 +772,25 @@
         handBox.opacity = Math.min(1, handBox.opacity + dt * 6);
         handBox.lastSeenTime = animTime;
       } else if (handBox.active) {
-        // Hands removed -> PARK the box right there and count down 4s for user to step/move head inside!
+        // Hands removed -> PARK the box right there!
         if (handBox.phase === 'forming') {
           handBox.phase = 'parked';
           handBox.parkTimer = 0;
+          renderBoxControlBar();
         }
         if (handBox.phase === 'parked') {
-          handBox.parkTimer += dt;
           handBox.opacity = 1;
-          if (handBox.parkTimer >= 4.0) {
-            captureHandBoxMoment();
-            handBox.active = false;
-            handBox.phase = 'idle';
-            handBox.parkTimer = 0;
-            handBox.opacity = 0;
-            handBox.cooldownUntil = animTime + 1.5;
+          if (state.autoCaptureBox) {
+            handBox.parkTimer += dt;
+            if (handBox.parkTimer >= 4.0) {
+              captureHandBoxMoment();
+              handBox.active = false;
+              handBox.phase = 'idle';
+              handBox.parkTimer = 0;
+              handBox.opacity = 0;
+              handBox.cooldownUntil = animTime + 1.5;
+              renderBoxControlBar();
+            }
           }
         }
       }
@@ -938,6 +948,143 @@
     });
     if (savedHandBoxes.length > 4) savedHandBoxes.shift();
     btnClearHandBoxes.classList.remove('hidden');
+    renderBoxControlBar();
+  }
+
+  function renderBoxControlBar() {
+    const hasParked = handBox.active && handBox.phase === 'parked';
+    const hasSaved = savedHandBoxes.length > 0;
+
+    if (!hasParked && !hasSaved) {
+      boxControlBar.classList.add('hidden');
+      btnClearHandBoxes.classList.add('hidden');
+      return;
+    }
+
+    boxControlBar.classList.remove('hidden');
+    btnCaptureHandBox.classList.toggle('hidden', !hasParked);
+    btnClearHandBoxes.classList.toggle('hidden', !hasSaved);
+
+    savedBoxesList.innerHTML = '';
+    if (hasParked) {
+      const chip = document.createElement('span');
+      chip.className = 'saved-box-chip';
+      chip.style.background = '#fef08a';
+      chip.innerHTML = `<span>🎯 Kotak Siap</span>`;
+      const del = document.createElement('button');
+      del.textContent = '×';
+      del.title = 'Hapus kotak aktif ini';
+      del.onclick = () => {
+        handBox.active = false;
+        handBox.phase = 'idle';
+        handBox.parkTimer = 0;
+        handBox.opacity = 0;
+        renderBoxControlBar();
+      };
+      chip.appendChild(del);
+      savedBoxesList.appendChild(chip);
+    }
+
+    savedHandBoxes.forEach((b, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'saved-box-chip';
+      chip.innerHTML = `<span>🖼️ Kotak #${idx + 1}</span>`;
+      const del = document.createElement('button');
+      del.textContent = '×';
+      del.title = `Hapus Kotak #${idx + 1}`;
+      del.onclick = () => {
+        savedHandBoxes.splice(idx, 1);
+        renderBoxControlBar();
+      };
+      chip.appendChild(del);
+      savedBoxesList.appendChild(chip);
+    });
+  }
+
+  // Draw Aesthetic Live Selected Theme Frame Overlay on Camera Stage
+  function drawLiveThemeFrame(targetCtx, w, h) {
+    const t = state.theme;
+    targetCtx.save();
+
+    if (t === 'tokicam-blue' || t === 'tokicam-maroon') {
+      const col = t === 'tokicam-maroon' ? '#842525' : '#0a4da2';
+      targetCtx.strokeStyle = col;
+      targetCtx.lineWidth = 14;
+      targetCtx.strokeRect(7, 7, w - 14, h - 14);
+      targetCtx.strokeStyle = '#ffffff';
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(14, 14, w - 28, h - 28);
+    } else if (t === 'tokimart') {
+      targetCtx.fillStyle = '#fde047';
+      targetCtx.fillRect(0, 0, w, 14);
+      targetCtx.fillStyle = '#dc2626';
+      targetCtx.fillRect(0, 14, w, 5);
+      targetCtx.fillRect(0, h - 10, w, 10);
+    } else if (t === 'sakura-dream' || t === 'bestie-pastel' || t === 'love-xoxo') {
+      const c1 = t === 'love-xoxo' ? '#f43f5e' : '#f472b6';
+      targetCtx.strokeStyle = c1;
+      targetCtx.lineWidth = 10;
+      targetCtx.strokeRect(5, 5, w - 10, h - 10);
+      targetCtx.strokeStyle = '#fff';
+      targetCtx.setLineDash([8, 6]);
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(13, 13, w - 26, h - 26);
+      targetCtx.setLineDash([]);
+      targetCtx.font = '24px sans-serif';
+      const emo = t === 'love-xoxo' ? '💖' : t === 'sakura-dream' ? '🌸' : '🎀';
+      targetCtx.fillText(emo, 18, 36);
+      targetCtx.fillText(emo, w - 42, h - 22);
+    } else if (t === 'anime-manga') {
+      targetCtx.strokeStyle = '#0f172a';
+      targetCtx.lineWidth = 8;
+      targetCtx.strokeRect(4, 4, w - 8, h - 8);
+      targetCtx.fillStyle = '#ec4899';
+      targetCtx.font = 'bold 18px "Fredoka", sans-serif';
+      targetCtx.fillText('キラキラ★', 18, h - 20);
+    } else if (t === 'arcade-neon') {
+      targetCtx.strokeStyle = '#00f5d4';
+      targetCtx.lineWidth = 5;
+      targetCtx.strokeRect(6, 6, w - 12, h - 12);
+      targetCtx.fillStyle = '#f43f5e';
+      targetCtx.font = 'bold 16px "JetBrains Mono", monospace';
+      targetCtx.fillText('1P ♥♥♥', 18, h - 18);
+    } else if (t === 'checker-pop') {
+      const sq = 16;
+      for (let x = 0; x < w; x += sq) {
+        targetCtx.fillStyle = (x / sq) % 2 === 0 ? '#111827' : '#ffffff';
+        targetCtx.fillRect(x, 0, sq, 10);
+        targetCtx.fillRect(x, h - 10, sq, 10);
+      }
+    } else if (t === 'holo-y2k') {
+      const g = targetCtx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#67e8f9');
+      g.addColorStop(0.5, '#f0abfc');
+      g.addColorStop(1, '#fde047');
+      targetCtx.strokeStyle = g;
+      targetCtx.lineWidth = 10;
+      targetCtx.strokeRect(5, 5, w - 10, h - 10);
+    } else if (t === 'film-35mm') {
+      targetCtx.fillStyle = '#18181b';
+      targetCtx.fillRect(0, 0, 22, h);
+      targetCtx.fillRect(w - 22, 0, 22, h);
+      targetCtx.fillStyle = '#f4f4f5';
+      for (let fy = 14; fy < h - 14; fy += 28) {
+        targetCtx.fillRect(5, fy, 12, 10);
+        targetCtx.fillRect(w - 17, fy, 12, 10);
+      }
+    } else if (t === 'balloon-party' || t === 'cartoon-sky' || t === 'pet-party') {
+      targetCtx.strokeStyle = t === 'cartoon-sky' ? '#38bdf8' : t === 'pet-party' ? '#22c55e' : '#facc15';
+      targetCtx.lineWidth = 10;
+      targetCtx.strokeRect(5, 5, w - 10, h - 10);
+      const emo = t === 'balloon-party' ? '🎈' : t === 'cartoon-sky' ? '☁️' : '🐾';
+      targetCtx.font = '24px sans-serif';
+      targetCtx.fillText(emo, 16, h - 20);
+    } else {
+      targetCtx.strokeStyle = t === 'magazine-cover' ? '#f43f5e' : '#0f172a';
+      targetCtx.lineWidth = 8;
+      targetCtx.strokeRect(4, 4, w - 8, h - 8);
+    }
+    targetCtx.restore();
   }
 
   function renderSceneToContext(targetCtx, w, h, showHandCursors) {
@@ -971,24 +1118,26 @@
           drawFloatingWindow(targetCtx, handBox, w, h);
           targetCtx.restore();
 
-          // Draw 4-second countdown pill when parked so user can move head inside!
+          // Draw status pill when parked so user can move head inside!
           if (showHandCursors && handBox.phase === 'parked') {
-            const rem = Math.max(1, Math.ceil(4.0 - handBox.parkTimer));
             const px = handBox.nx * w;
             const py = Math.max(26, handBox.ny * h - (handBox.nh * h) / 2 - 20);
             targetCtx.save();
             targetCtx.fillStyle = '#0f172a';
             targetCtx.beginPath();
-            targetCtx.roundRect(px - 96, py - 15, 192, 30, 15);
+            targetCtx.roundRect(px - 115, py - 15, 230, 30, 15);
             targetCtx.fill();
             targetCtx.strokeStyle = '#fde047';
             targetCtx.lineWidth = 2;
             targetCtx.stroke();
             targetCtx.fillStyle = '#fde047';
-            targetCtx.font = 'bold 13px "JetBrains Mono", monospace';
+            targetCtx.font = 'bold 12px "JetBrains Mono", monospace';
             targetCtx.textAlign = 'center';
             targetCtx.textBaseline = 'middle';
-            targetCtx.fillText(`🎯 Masuk ke kotak! ${rem} dtk`, px, py);
+            const label = state.autoCaptureBox
+              ? `🎯 Masuk ke kotak! ${Math.max(1, Math.ceil(4.0 - handBox.parkTimer))} dtk`
+              : '🎯 Masuk & klik Jepret Isi Kotak!';
+            targetCtx.fillText(label, px, py);
             targetCtx.restore();
           }
         }
@@ -1018,7 +1167,10 @@
       }
     }
 
-    // Draw live hand indicator rings ONLY on live preview (never baked into photo)
+    // Draw Live Selected Theme Frame Overlay so user sees which frame they're using!
+    drawLiveThemeFrame(targetCtx, w, h);
+
+    // Draw live hand indicator rings & parked box prompt ONLY on live preview
     if (showHandCursors && state.handControlOn && detectedHands.length > 0) {
       for (const hnd of detectedHands) {
         targetCtx.save();
@@ -1582,8 +1734,31 @@
 
   btnClearHandBoxes.addEventListener('click', () => {
     savedHandBoxes = [];
-    btnClearHandBoxes.classList.add('hidden');
+    renderBoxControlBar();
   });
+
+  btnCaptureHandBox.addEventListener('click', () => {
+    if (!handBox.active) return;
+    captureHandBoxMoment();
+    handBox.active = false;
+    handBox.phase = 'idle';
+    handBox.parkTimer = 0;
+    handBox.opacity = 0;
+    handBox.cooldownUntil = animTime + 1.2;
+    renderBoxControlBar();
+  });
+
+  toggleAutoCaptureBox.addEventListener('change', (e) => {
+    state.autoCaptureBox = e.target.checked;
+  });
+
+  function updateActiveThemeBadge() {
+    const activeThemeEl = document.querySelector('#themeOptions .theme-card.active .theme-name');
+    const activeLayoutEl = document.querySelector('#layoutOptions .choice-chip.active');
+    const tName = activeThemeEl ? activeThemeEl.textContent.trim() : state.theme;
+    const lName = activeLayoutEl ? activeLayoutEl.textContent.replace(/^[^\w]+/, '').trim() : state.layout;
+    activeThemeLabel.textContent = `${tName} • ${lName}`;
+  }
 
   btnResetSession.addEventListener('click', () => {
     state.capturedShots = [];
@@ -1605,6 +1780,7 @@
       document.querySelectorAll('#layoutOptions .choice-chip').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.layout = btn.dataset.layout;
+      updateActiveThemeBadge();
     });
   });
 
@@ -1613,6 +1789,7 @@
       document.querySelectorAll('#themeOptions .theme-card').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.theme = btn.dataset.theme;
+      updateActiveThemeBadge();
     });
   });
 

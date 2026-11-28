@@ -380,6 +380,71 @@ html, body {
   border-color: #bbf7d0;
 }
 
+.active-theme-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  z-index: 12;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.box-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.capture-box-btn {
+  background: #fde047 !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.saved-boxes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.saved-box-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #dbeafe;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 6px 3px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.saved-box-chip button {
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1;
+}
+
 .live-thumb-strip {
   display: flex;
   gap: 8px;

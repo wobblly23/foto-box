@@ -80,10 +80,19 @@
             </div>
           </div>
 
-          <!-- Live Shot Progress Pill -->
+          <!-- Live Shot Progress & Active Theme Badge -->
           <div id="shotProgressPill" class="shot-progress-pill hidden">
             <span id="shotProgressText">Foto 1 / 3</span>
           </div>
+          <div id="activeThemeBadge" class="active-theme-badge">
+            🖼️ <span id="activeThemeLabel">TokiCam Blue • 3-Strip</span>
+          </div>
+        </div>
+
+        <!-- Per-Box Control Bar (Capture parked box / Delete specific box) -->
+        <div id="boxControlBar" class="box-control-bar hidden">
+          <button id="btnCaptureHandBox" class="pill-btn capture-box-btn hidden">📸 Jepret Isi Kotak Ini</button>
+          <div id="savedBoxesList" class="saved-boxes-list"></div>
         </div>
 
         <!-- Live Captured Thumbnails Strip (visible during multi-shot) -->
@@ -245,11 +254,19 @@
             </div>
 
             <div class="control-group">
-              <h3>🖐️ Mode Kemunculan Kotak</h3>
+              <h3>🖐️ Mode Kemunculan & Jepret Kotak</h3>
               <div class="chip-grid" id="windowSpawnOptions">
                 <button class="choice-chip active" data-wspawn="hand-create">🙌 Bentuk Pakai Tangan</button>
                 <button class="choice-chip" data-wspawn="always">🌊 Selalu Melayang</button>
               </div>
+              <div class="row-between" style="margin-top:10px;">
+                <span style="font-size:0.84rem;font-weight:700;">⏱️ Auto-Jepret 4 Detik Setelah Parkir</span>
+                <label class="switch">
+                  <input type="checkbox" id="toggleAutoCaptureBox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <p class="hint-text">Matikan jika ingin jepret manual dengan tombol <strong>📸 Jepret Isi Kotak</strong> (agar tidak terjepret saat masih kosong).</p>
             </div>
 
             <div class="control-group">
