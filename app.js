@@ -755,7 +755,7 @@
       targetCtx.arc(-r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.arc(r * 0.34, -r * 0.1, r * 0.1, 0, Math.PI * 2);
       targetCtx.fill();
-    } else {
+    } else if (pet.type === 'alien') {
       targetCtx.fillStyle = '#34d399';
       targetCtx.beginPath();
       targetCtx.arc(0, 0, r, 0, Math.PI * 2);
@@ -767,6 +767,117 @@
       targetCtx.ellipse(-r * 0.38, -r * 0.05, r * 0.22, r * 0.3, -0.3, 0, Math.PI * 2);
       targetCtx.ellipse(r * 0.38, -r * 0.05, r * 0.22, r * 0.3, 0.3, 0, Math.PI * 2);
       targetCtx.fill();
+    } else if (pet.type === 'bow') {
+      targetCtx.fillStyle = '#f472b6';
+      targetCtx.beginPath();
+      targetCtx.ellipse(-r * 0.65, 0, r * 0.62, r * 0.44, -0.2, 0, Math.PI * 2);
+      targetCtx.ellipse(r * 0.65, 0, r * 0.62, r * 0.44, 0.2, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#fbcfe8';
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r * 0.3, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.restore();
+      return;
+    } else if (pet.type === 'crown') {
+      targetCtx.fillStyle = '#facc15';
+      targetCtx.beginPath();
+      targetCtx.moveTo(-r * 0.9, r * 0.55);
+      targetCtx.lineTo(-r * 1.0, -r * 0.45);
+      targetCtx.lineTo(-r * 0.4, r * 0.05);
+      targetCtx.lineTo(0, -r * 0.72);
+      targetCtx.lineTo(r * 0.4, r * 0.05);
+      targetCtx.lineTo(r * 1.0, -r * 0.45);
+      targetCtx.lineTo(r * 0.9, r * 0.55);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#f43f5e';
+      targetCtx.beginPath();
+      targetCtx.arc(0, r * 0.2, r * 0.14, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+      return;
+    } else if (pet.type === 'glasses') {
+      targetCtx.fillStyle = '#18181b';
+      targetCtx.beginPath();
+      targetCtx.roundRect(-r * 1.25, -r * 0.35, r * 1.08, r * 0.7, 6);
+      targetCtx.roundRect(r * 0.17, -r * 0.35, r * 1.08, r * 0.7, 6);
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#ffffff';
+      targetCtx.lineWidth = 2;
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.fillRect(-r * 0.2, -r * 0.12, r * 0.4, r * 0.12);
+      targetCtx.restore();
+      return;
+    } else if (pet.type === 'wingheart') {
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.beginPath();
+      targetCtx.ellipse(-r * 0.85, -r * 0.1, r * 0.52, r * 0.3, -0.35, 0, Math.PI * 2);
+      targetCtx.ellipse(r * 0.85, -r * 0.1, r * 0.52, r * 0.3, 0.35, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#f43f5e';
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, r * 0.48);
+      targetCtx.bezierCurveTo(-r * 0.9, -r * 0.25, -r * 0.5, -r * 0.85, 0, -r * 0.28);
+      targetCtx.bezierCurveTo(r * 0.5, -r * 0.85, r * 0.9, -r * 0.25, 0, r * 0.48);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.restore();
+      return;
+    } else if (pet.type === 'rainbow') {
+      const cols = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8'];
+      targetCtx.shadowColor = 'transparent';
+      cols.forEach((c, i) => {
+        targetCtx.strokeStyle = c;
+        targetCtx.lineWidth = Math.max(3, r * 0.15);
+        targetCtx.beginPath();
+        targetCtx.arc(0, r * 0.35, r * (1.05 - i * 0.14), Math.PI, 0);
+        targetCtx.stroke();
+      });
+      targetCtx.restore();
+      return;
+    } else if (pet.type === 'chromestar') {
+      targetCtx.fillStyle = '#e0f2fe';
+      targetCtx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        targetCtx.lineTo(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1);
+        targetCtx.lineTo(Math.cos(a + Math.PI / 4) * r * 0.32, Math.sin(a + Math.PI / 4) * r * 0.32);
+      }
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.restore();
+      return;
+    } else if (pet.type.startsWith('word-')) {
+      const wordMap = {
+        'word-bestie': { txt: 'BESTIE!', bg: '#fde047', fg: '#18181b' },
+        'word-cute': { txt: 'CUTE ♡', bg: '#fbcfe8', fg: '#be185d' },
+        'word-slay': { txt: 'SLAY ★', bg: '#a5f3fc', fg: '#0e7490' },
+        'word-omg': { txt: 'OMG!!', bg: '#fda4af', fg: '#881337' },
+        'word-love': { txt: 'LOVE U', bg: '#ddd6fe', fg: '#5b21b6' }
+      };
+      const cfg = wordMap[pet.type] || wordMap['word-bestie'];
+      const bw = r * 2.7;
+      const bh = r * 1.18;
+      targetCtx.fillStyle = cfg.bg;
+      targetCtx.beginPath();
+      targetCtx.roundRect(-bw / 2, -bh / 2, bw, bh, 12);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.shadowColor = 'transparent';
+      targetCtx.fillStyle = cfg.fg;
+      targetCtx.font = `bold ${Math.max(12, Math.round(r * 0.56))}px "Fredoka", sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(cfg.txt, 0, 1);
+      targetCtx.restore();
+      return;
     }
 
     // Sparkling anime eye catchlights + cute mini crown/bow accent
@@ -2285,7 +2396,7 @@
     state.petsOn = e.target.checked;
   });
 
-  document.querySelectorAll('#petSelectorGrid .pet-chip').forEach(btn => {
+  document.querySelectorAll('#tab-pets .pet-chip').forEach(btn => {
     btn.addEventListener('click', () => {
       const pet = btn.dataset.pet;
       if (state.selectedPets.has(pet)) {
