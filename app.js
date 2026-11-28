@@ -53,8 +53,19 @@
   const resultPreviewImg = document.getElementById('resultPreviewImg');
   const btnCloseResult = document.getElementById('btnCloseResult');
   const btnDownloadResult = document.getElementById('btnDownloadResult');
+  const btnDownloadSingles = document.getElementById('btnDownloadSingles');
   const btnShareResult = document.getElementById('btnShareResult');
   const btnRetakeAll = document.getElementById('btnRetakeAll');
+
+  const stageFrame = document.getElementById('stageFrame');
+  const beautySmoothRange = document.getElementById('beautySmoothRange');
+  const beautyBrightRange = document.getElementById('beautyBrightRange');
+  const cameraZoomRange = document.getElementById('cameraZoomRange');
+  const smoothValLabel = document.getElementById('smoothValLabel');
+  const brightValLabel = document.getElementById('brightValLabel');
+  const zoomValLabel = document.getElementById('zoomValLabel');
+  const btnRingLight = document.getElementById('btnRingLight');
+  const btnRosyGlow = document.getElementById('btnRosyGlow');
 
   // App State
   const state = {
@@ -68,8 +79,13 @@
     layout: 'strip3', // strip3, grid4, strip4, hero3, grid6, single
     theme: 'tokicam-blue',
     filter: 'none',
-    particle: 'none', // none, sparkles, hearts, sakura
+    particle: 'none', // none, sparkles, hearts, sakura, bubbles, confetti
     resolution: 1080, // 720, 1080, 2160
+    beautySmooth: 30,
+    beautyBright: 10,
+    cameraZoom: 1.0,
+    ringLight: false,
+    rosyGlow: false,
     caption: 'Z-BOX! Bestie Moment',
 
     floatingWindowsOn: true,
@@ -362,15 +378,16 @@
     if (!videoEl.videoWidth || !videoEl.videoHeight) return;
     const vw = videoEl.videoWidth;
     const vh = videoEl.videoHeight;
+    const effectiveZoom = zoom * (state.cameraZoom || 1);
     const targetRatio = w / h;
     const videoRatio = vw / vh;
 
     let sx, sy, sw, sh;
     if (videoRatio > targetRatio) {
-      sh = vh / zoom;
+      sh = vh / effectiveZoom;
       sw = sh * targetRatio;
     } else {
-      sw = vw / zoom;
+      sw = vw / effectiveZoom;
       sh = sw / targetRatio;
     }
     sx = (vw - sw) / 2 + offsetX * vw * 0.25;
@@ -378,14 +395,39 @@
     sx = Math.max(0, Math.min(vw - sw, sx));
     sy = Math.max(0, Math.min(vh - sh, sy));
 
+    const baseFilter = getCanvasFilterString(state.filter);
+    const brightVal = 1 + (state.beautyBright || 0) / 100;
+    const combinedFilter = baseFilter === 'none'
+      ? `brightness(${brightVal.toFixed(2)})`
+      : `${baseFilter} brightness(${brightVal.toFixed(2)})`;
+
     targetCtx.save();
-    targetCtx.filter = getCanvasFilterString(state.filter);
+    targetCtx.filter = combinedFilter;
     if (state.mirrored) {
       targetCtx.translate(w, 0);
       targetCtx.scale(-1, 1);
     }
     targetCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
+
+    // Real-time Skin Smoothing & Soft-Focus Beauty Glow!
+    if (state.beautySmooth > 0) {
+      targetCtx.globalCompositeOperation = 'screen';
+      targetCtx.globalAlpha = (state.beautySmooth / 100) * 0.34;
+      targetCtx.filter = `${combinedFilter} blur(5px)`;
+      targetCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
+    }
     targetCtx.restore();
+
+    // Optional Rosy Cheek / Warm Beauty Glow
+    if (state.rosyGlow) {
+      targetCtx.save();
+      const rg = targetCtx.createRadialGradient(w * 0.5, h * 0.48, w * 0.08, w * 0.5, h * 0.48, w * 0.62);
+      rg.addColorStop(0, 'rgba(255, 165, 190, 0.16)');
+      rg.addColorStop(1, 'rgba(255, 165, 190, 0)');
+      targetCtx.fillStyle = rg;
+      targetCtx.fillRect(0, 0, w, h);
+      targetCtx.restore();
+    }
   }
 
   // Draw Floating Window in 6 Distinct Styles!
@@ -2130,12 +2172,47 @@
     renderLiveThumbStrip();
   });
 
+  beautySmoothRange.addEventListener('input', (e) => {
+    state.beautySmooth = parseInt(e.target.value, 10) || 0;
+    smoothValLabel.textContent = `${state.beautySmooth}%`;
+  });
+
+  beautyBrightRange.addEventListener('input', (e) => {
+    state.beautyBright = parseInt(e.target.value, 10) || 0;
+    brightValLabel.textContent = `${state.beautyBright}%`;
+  });
+
+  cameraZoomRange.addEventListener('input', (e) => {
+    state.cameraZoom = (parseInt(e.target.value, 10) || 10) / 10;
+    zoomValLabel.textContent = `${state.cameraZoom.toFixed(1)}x`;
+  });
+
+  btnRingLight.addEventListener('click', () => {
+    state.ringLight = !state.ringLight;
+    btnRingLight.classList.toggle('active', state.ringLight);
+    stageFrame.classList.toggle('ring-light-on', state.ringLight);
+  });
+
+  btnRosyGlow.addEventListener('click', () => {
+    state.rosyGlow = !state.rosyGlow;
+    btnRosyGlow.classList.toggle('active', state.rosyGlow);
+  });
+
   btnDownloadResult.addEventListener('click', () => {
     if (!state.lastResultDataUrl) return;
     const a = document.createElement('a');
     a.href = state.lastResultDataUrl;
     a.download = `zbox-${Date.now()}.png`;
     a.click();
+  });
+
+  btnDownloadSingles.addEventListener('click', () => {
+    state.capturedShots.forEach((shotCanvas, idx) => {
+      const a = document.createElement('a');
+      a.href = shotCanvas.toDataURL('image/png');
+      a.download = `zbox-foto-${idx + 1}-${Date.now()}.png`;
+      setTimeout(() => a.click(), idx * 220);
+    });
   });
 
   btnShareResult.addEventListener('click', async () => {

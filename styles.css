@@ -809,6 +809,31 @@ html, body {
   background: #fff;
 }
 
+.pro-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.pro-slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pro-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.stage-frame.ring-light-on {
+  box-shadow: 0 0 0 8px #ffffff, 0 0 28px rgba(255, 255, 255, 0.95);
+  border-color: #ffffff;
+}
+
 /* Toggle Switch */
 .switch {
   position: relative;

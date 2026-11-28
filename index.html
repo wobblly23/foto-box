@@ -354,10 +354,30 @@
             </div>
           </div>
 
-          <!-- TAB 4: FILTER & GALERI -->
+          <!-- TAB 4: FILTER, BEAUTY & PRO -->
           <div class="tab-panel" id="tab-filters">
             <div class="control-group">
-              <h3>🌈 Filter Lucu & Efek Kamera</h3>
+              <h3>✨ Beauty &amp; Permulus Wajah (PRO)</h3>
+              <div class="pro-slider-row">
+                <label>🫧 Permulus Kulit <span id="smoothValLabel">30%</span></label>
+                <input type="range" id="beautySmoothRange" min="0" max="100" value="30" />
+              </div>
+              <div class="pro-slider-row">
+                <label>☀️ Cerah Studio <span id="brightValLabel">10%</span></label>
+                <input type="range" id="beautyBrightRange" min="0" max="50" value="10" />
+              </div>
+              <div class="pro-slider-row">
+                <label>🔍 Zoom Kamera <span id="zoomValLabel">1.0x</span></label>
+                <input type="range" id="cameraZoomRange" min="10" max="18" value="10" />
+              </div>
+              <div class="chip-grid" style="margin-top:8px;">
+                <button id="btnRingLight" class="choice-chip">💡 Ring Light HP</button>
+                <button id="btnRosyGlow" class="choice-chip">🌸 Rona Pipi</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <h3>🌈 Filter Lucu &amp; Efek Kamera</h3>
               <div class="chip-grid" id="filterOptions">
                 <button class="choice-chip active" data-filter="none">Normal</button>
                 <button class="choice-chip" data-filter="y2k-ccd">📼 Y2K CCD</button>
@@ -419,7 +439,8 @@
           <img id="resultPreviewImg" alt="Hasil Foto Box" />
         </div>
         <div class="result-actions">
-          <button id="btnDownloadResult" class="primary-cta">⬇️ Download PNG</button>
+          <button id="btnDownloadResult" class="primary-cta">⬇️ Download Strip PNG</button>
+          <button id="btnDownloadSingles" class="secondary-cta">🖼️ Simpan Foto Satuan</button>
           <button id="btnShareResult" class="secondary-cta">📤 Bagikan (HP/WA)</button>
           <button id="btnRetakeAll" class="ghost-cta">📸 Foto Lagi</button>
         </div>
