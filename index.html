@@ -132,17 +132,19 @@
           <!-- TAB 1: BINGKAI TEMA & LAYOUT -->
           <div class="tab-panel active" id="tab-themes">
             <div class="control-group">
-              <h3>📐 Pilih Layout Foto</h3>
+              <h3>📐 Pilih Layout Foto (6 Gaya)</h3>
               <div class="chip-grid" id="layoutOptions">
                 <button class="choice-chip active" data-layout="strip3">🎞️ 3-Strip (TokiCam)</button>
                 <button class="choice-chip" data-layout="grid4">🛒 2x2 Grid (TokiMart)</button>
                 <button class="choice-chip" data-layout="strip4">📸 4-Strip Classic</button>
+                <button class="choice-chip" data-layout="hero3">🎬 1+2 Majalah (3 Foto)</button>
+                <button class="choice-chip" data-layout="grid6">🧩 2x3 Kolase (6 Foto)</button>
                 <button class="choice-chip" data-layout="single">🖼️ 1 Foto Besar</button>
               </div>
             </div>
 
             <div class="control-group">
-              <h3>🎨 Bingkai Tema & Teman (8 Tema)</h3>
+              <h3>🎨 Bingkai Tema & Latar (11 Tema)</h3>
               <div class="theme-grid" id="themeOptions">
                 <button class="theme-card active" data-theme="tokicam-blue">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #0a4da2, #59b2ff);"></span>
@@ -159,6 +161,18 @@
                 <button class="theme-card" data-theme="bestie-pastel">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #ff9ebb, #c8b6ff);"></span>
                   <span class="theme-name">Bestie Teman</span>
+                </button>
+                <button class="theme-card" data-theme="sakura-dream">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #ffe4e6, #f472b6);"></span>
+                  <span class="theme-name">Sakura 🌸</span>
+                </button>
+                <button class="theme-card" data-theme="holo-y2k">
+                  <span class="theme-swatch" style="background: linear-gradient(135deg, #a5f3fc, #f0abfc, #fde047);"></span>
+                  <span class="theme-name">Holo Y2K ✨</span>
+                </button>
+                <button class="theme-card" data-theme="checker-pop">
+                  <span class="theme-swatch" style="background: repeating-conic-gradient(#111827 0% 25%, #fff 0% 50%) 50% / 14px 14px;"></span>
+                  <span class="theme-name">Checker 🏁</span>
                 </button>
                 <button class="theme-card" data-theme="pet-party">
                   <span class="theme-swatch" style="background: linear-gradient(135deg, #bbf7d0, #fde68a);"></span>
@@ -191,8 +205,16 @@
                 </label>
               </div>
               <p class="hint-text">
-                <strong>Tips Tangan:</strong> Tunjukkan <strong>1 tangan</strong> (jepit jempol+telunjuk / telunjuk) untuk menggeser kotak, atau <strong>2 tangan</strong> untuk memegang, memiringkan & memperbesar kotak di udara!
+                Bentuk kotak dengan <strong>2 tanganmu</strong> di depan kamera, lalu rentangkan tangan untuk membesarkannya — bingkai langsung muncul & mengikuti tanganmu secara real-time!
               </p>
+            </div>
+
+            <div class="control-group">
+              <h3>🖐️ Mode Kemunculan Kotak</h3>
+              <div class="chip-grid" id="windowSpawnOptions">
+                <button class="choice-chip active" data-wspawn="hand-create">🙌 Bentuk Pakai Tangan</button>
+                <button class="choice-chip" data-wspawn="always">🌊 Selalu Melayang</button>
+              </div>
             </div>
 
             <div class="control-group">

@@ -64,6 +64,7 @@
     caption: 'TokiBox! Bestie Moment',
 
     floatingWindowsOn: true,
+    windowSpawnMode: 'hand-create', // hand-create | always
     windowStyle: 'win98', // win98, aqua, kawaii, mart, polaroid, cyber
     windowMode: 'mixed', // mixed, live, memory
     windowCount: 2,
@@ -116,6 +117,24 @@
   let handProcessing = false;
   let lastHandTime = 0;
   let detectedHands = []; // Array of { x, y, pinch, palmX, palmY }
+
+  // Hand-created real-time box state
+  const handBox = {
+    active: false,
+    opacity: 0,
+    nx: 0.5,
+    ny: 0.5,
+    nw: 0.22,
+    nh: 0.18,
+    scale: 1,
+    angle: 0,
+    lastSeenTime: 0,
+    id: 0,
+    title: 'my_favourite_memory.jpg',
+    cropOffsetX: 0,
+    cropOffsetY: 0,
+    handControlled: true
+  };
 
   // Web Audio API
   let audioCtx = null;
@@ -744,8 +763,49 @@
     // Reset handControlled flags
     floatingWindows.forEach(w => (w.handControlled = false));
 
-    // Apply Hand Tracking Control to Floating Windows!
-    if (state.handControlOn && state.floatingWindowsOn && floatingWindows.length > 0 && detectedHands.length > 0) {
+    // Real-time Two-Hand Box Creation Mode
+    if (state.floatingWindowsOn && state.windowSpawnMode === 'hand-create') {
+      if (state.handControlOn && detectedHands.length >= 2) {
+        const h1 = detectedHands[0];
+        const h2 = detectedHands[1];
+        const midX = (h1.palmX + h2.palmX) / 2;
+        const midY = (h1.palmY + h2.palmY) / 2;
+        const dx = h2.palmX - h1.palmX;
+        const dy = h2.palmY - h1.palmY;
+        let ang = Math.atan2(dy, dx);
+        if (ang > Math.PI / 2) ang -= Math.PI;
+        if (ang < -Math.PI / 2) ang += Math.PI;
+
+        const targetW = Math.max(0.16, Math.min(0.78, Math.abs(dx) * 1.18));
+        const targetH = Math.max(0.14, Math.min(0.66, Math.max(Math.abs(dy) * 1.15, targetW * 0.78)));
+
+        if (!handBox.active) {
+          handBox.nx = midX;
+          handBox.ny = midY;
+          handBox.nw = targetW * 0.5;
+          handBox.nh = targetH * 0.5;
+          handBox.angle = ang;
+          handBox.active = true;
+        } else {
+          handBox.nx += (midX - handBox.nx) * 0.42;
+          handBox.ny += (midY - handBox.ny) * 0.42;
+          handBox.nw += (targetW - handBox.nw) * 0.35;
+          handBox.nh += (targetH - handBox.nh) * 0.35;
+          handBox.angle += (ang - handBox.angle) * 0.35;
+        }
+        handBox.opacity = Math.min(1, handBox.opacity + dt * 6);
+        handBox.lastSeenTime = animTime;
+      } else {
+        // Hold briefly for 1.8s grace, then fade out if hands are lowered
+        if (animTime - handBox.lastSeenTime > 1.8) {
+          handBox.opacity = Math.max(0, handBox.opacity - dt * 2.5);
+          if (handBox.opacity <= 0.01) handBox.active = false;
+        }
+      }
+    }
+
+    // Apply Hand Tracking Control to Always-Floating Windows!
+    if (state.handControlOn && state.floatingWindowsOn && state.windowSpawnMode === 'always' && floatingWindows.length > 0 && detectedHands.length > 0) {
       if (detectedHands.length >= 2) {
         // Two-hand hold, tilt & resize on first floating window!
         const h1 = detectedHands[0];
@@ -845,8 +905,17 @@
     drawVideoCover(targetCtx, w, h);
 
     if (state.floatingWindowsOn) {
-      for (const win of floatingWindows) {
-        drawFloatingWindow(targetCtx, win, w, h);
+      if (state.windowSpawnMode === 'hand-create') {
+        if (handBox.active && handBox.opacity > 0.02) {
+          targetCtx.save();
+          targetCtx.globalAlpha = handBox.opacity;
+          drawFloatingWindow(targetCtx, handBox, w, h);
+          targetCtx.restore();
+        }
+      } else {
+        for (const win of floatingWindows) {
+          drawFloatingWindow(targetCtx, win, w, h);
+        }
       }
     }
 
@@ -939,9 +1008,11 @@
   function getRequiredShots() {
     switch (state.layout) {
       case 'single': return 1;
-      case 'strip3': return 3;
+      case 'strip3':
+      case 'hero3': return 3;
       case 'grid4':
       case 'strip4': return 4;
+      case 'grid6': return 6;
       default: return 3;
     }
   }
@@ -1047,6 +1118,8 @@
     let cols, rows;
     if (state.layout === 'single') { cols = 1; rows = 1; }
     else if (state.layout === 'grid4') { cols = 2; rows = 2; }
+    else if (state.layout === 'grid6') { cols = 2; rows = 3; }
+    else if (state.layout === 'hero3') { cols = 2; rows = 2; }
     else if (state.layout === 'strip4') { cols = 1; rows = 4; }
     else { cols = 1; rows = 3; }
 
@@ -1058,7 +1131,14 @@
     const footerH = 104;
 
     const totalW = padX * 2 + cols * cellW + (cols - 1) * gap;
-    const totalH = headerH + rows * cellH + (rows - 1) * gap + footerH;
+    let totalH;
+    if (state.layout === 'hero3') {
+      const heroW = cols * cellW + gap;
+      const heroH = Math.round(heroW * (sampleH / sampleW));
+      totalH = headerH + heroH + gap + cellH + footerH;
+    } else {
+      totalH = headerH + rows * cellH + (rows - 1) * gap + footerH;
+    }
 
     stripCanvas.width = totalW;
     stripCanvas.height = totalH;
@@ -1072,7 +1152,6 @@
       g.addColorStop(1, '#2563eb');
       stripCtx.fillStyle = g;
       stripCtx.fillRect(0, 0, totalW, totalH);
-      // Retro desktop grid
       stripCtx.strokeStyle = 'rgba(255,255,255,0.09)';
       stripCtx.lineWidth = 1;
       for (let gx = 0; gx < totalW; gx += 28) {
@@ -1084,7 +1163,6 @@
     } else if (t === 'tokimart') {
       stripCtx.fillStyle = '#faf8f2';
       stripCtx.fillRect(0, 0, totalW, totalH);
-      // Convenience store red-white awning stripes at top
       const stripeW = 36;
       for (let sx = 0; sx < totalW; sx += stripeW * 2) {
         stripCtx.fillStyle = '#e11d48';
@@ -1105,6 +1183,42 @@
       g.addColorStop(1, '#c7d2fe');
       stripCtx.fillStyle = g;
       stripCtx.fillRect(0, 0, totalW, totalH);
+    } else if (t === 'sakura-dream') {
+      const g = stripCtx.createLinearGradient(0, 0, 0, totalH);
+      g.addColorStop(0, '#fff1f2');
+      g.addColorStop(1, '#fbcfe8');
+      stripCtx.fillStyle = g;
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.font = '24px sans-serif';
+      for (let sy = 40; sy < totalH; sy += 95) {
+        stripCtx.fillText('🌸', 10, sy);
+        stripCtx.fillText('🌸', totalW - 36, sy + 42);
+      }
+    } else if (t === 'holo-y2k') {
+      const g = stripCtx.createLinearGradient(0, 0, totalW, totalH);
+      g.addColorStop(0, '#a5f3fc');
+      g.addColorStop(0.35, '#f0abfc');
+      g.addColorStop(0.7, '#fde047');
+      g.addColorStop(1, '#93c5fd');
+      stripCtx.fillStyle = g;
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      stripCtx.fillStyle = '#ffffff';
+      stripCtx.font = 'bold 22px sans-serif';
+      for (let hy = 50; hy < totalH; hy += 110) {
+        stripCtx.fillText('✦', 14, hy);
+        stripCtx.fillText('✧', totalW - 32, hy + 50);
+      }
+    } else if (t === 'checker-pop') {
+      stripCtx.fillStyle = '#ffffff';
+      stripCtx.fillRect(0, 0, totalW, totalH);
+      const sq = 22;
+      stripCtx.fillStyle = '#111827';
+      for (let x = 0; x < totalW; x += sq) {
+        if ((x / sq) % 2 === 0) {
+          stripCtx.fillRect(x, 0, sq, sq);
+          stripCtx.fillRect(x, totalH - sq, sq, sq);
+        }
+      }
     } else if (t === 'pet-party') {
       stripCtx.fillStyle = '#dcfce7';
       stripCtx.fillRect(0, 0, totalW, totalH);
@@ -1127,7 +1241,6 @@
       stripCtx.lineWidth = 4;
       stripCtx.strokeRect(14, 14, totalW - 28, totalH - 28);
     } else {
-      // film-35mm
       stripCtx.fillStyle = '#18181b';
       stripCtx.fillRect(0, 0, totalW, totalH);
       stripCtx.fillStyle = '#f4f4f5';
@@ -1152,6 +1265,9 @@
     else if (t === 'arcade-neon') brandTitle = '1P/2P ARCADE ♥♥♥';
     else if (t === 'zine-news') brandTitle = 'THE BESTIE TIMES';
     else if (t === 'pet-party') brandTitle = 'PET PARTY! 🐾';
+    else if (t === 'sakura-dream') brandTitle = 'SAKURA SNAP 🌸';
+    else if (t === 'holo-y2k') brandTitle = 'HOLO Y2K ✦';
+    else if (t === 'checker-pop') brandTitle = 'CHECKER CLUB 🏁';
     stripCtx.fillText(brandTitle, padX, headerH / 2 + 6);
 
     stripCtx.font = 'bold 18px "JetBrains Mono", monospace';
@@ -1160,35 +1276,55 @@
 
     // 3. Draw Shots
     shots.forEach((shotCanvas, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const x = padX + col * (cellW + gap);
-      const y = headerH + row * (cellH + gap);
+      let x, y, drawW, drawH;
+      if (state.layout === 'hero3') {
+        const heroW = cols * cellW + gap;
+        const heroH = Math.round(heroW * (sampleH / sampleW));
+        if (idx === 0) {
+          x = padX;
+          y = headerH;
+          drawW = heroW;
+          drawH = heroH;
+        } else {
+          const subCol = idx - 1;
+          x = padX + subCol * (cellW + gap);
+          y = headerH + heroH + gap;
+          drawW = cellW;
+          drawH = cellH;
+        }
+      } else {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        x = padX + col * (cellW + gap);
+        y = headerH + row * (cellH + gap);
+        drawW = cellW;
+        drawH = cellH;
+      }
 
       if (t === 'tokicam-blue') {
         stripCtx.fillStyle = '#e2e8f0';
-        stripCtx.fillRect(x - 4, y - 22, cellW + 8, cellH + 26);
+        stripCtx.fillRect(x - 4, y - 22, drawW + 8, drawH + 26);
         stripCtx.fillStyle = '#1d4ed8';
-        stripCtx.fillRect(x - 4, y - 22, cellW + 8, 22);
+        stripCtx.fillRect(x - 4, y - 22, drawW + 8, 22);
         stripCtx.fillStyle = '#ffffff';
         stripCtx.font = 'bold 12px "JetBrains Mono", monospace';
         stripCtx.textAlign = 'left';
         stripCtx.fillText(WINDOW_TITLES[idx % WINDOW_TITLES.length], x + 6, y - 11);
         stripCtx.textAlign = 'right';
-        stripCtx.fillText('_ □ ×', x + cellW - 2, y - 11);
+        stripCtx.fillText('_ □ ×', x + drawW - 2, y - 11);
       }
 
-      stripCtx.drawImage(shotCanvas, x, y, cellW, cellH);
+      stripCtx.drawImage(shotCanvas, x, y, drawW, drawH);
 
       stripCtx.lineWidth = 3;
       stripCtx.strokeStyle = t === 'arcade-neon' ? '#00f5d4' : (t === 'film-35mm' ? '#f59e0b' : '#0f172a');
-      stripCtx.strokeRect(x, y, cellW, cellH);
+      stripCtx.strokeRect(x, y, drawW, drawH);
 
       if (t === 'tokimart') {
         const tagW = 88;
         const tagH = 34;
-        const tx = x + cellW - tagW - 10;
-        const ty = y + cellH - tagH - 10;
+        const tx = x + drawW - tagW - 10;
+        const ty = y + drawH - tagH - 10;
         stripCtx.fillStyle = '#ffffff';
         stripCtx.fillRect(tx, ty, tagW, tagH);
         stripCtx.strokeStyle = '#0f172a';
@@ -1307,6 +1443,14 @@
 
   toggleFloatingWindows.addEventListener('change', (e) => {
     state.floatingWindowsOn = e.target.checked;
+  });
+
+  document.querySelectorAll('#windowSpawnOptions .choice-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#windowSpawnOptions .choice-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.windowSpawnMode = btn.dataset.wspawn;
+    });
   });
 
   document.querySelectorAll('#windowStyleOptions .choice-chip').forEach(btn => {
