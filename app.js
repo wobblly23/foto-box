@@ -14,6 +14,7 @@
   const cameraErrorMsg = document.getElementById('cameraErrorMsg');
 
   const btnHandControl = document.getElementById('btnHandControl');
+  const resolutionSelect = document.getElementById('resolutionSelect');
   const btnFlipCam = document.getElementById('btnFlipCam');
   const btnMirror = document.getElementById('btnMirror');
   const btnSound = document.getElementById('btnSound');
@@ -63,7 +64,8 @@
     theme: 'tokicam-blue',
     filter: 'none',
     particle: 'none', // none, sparkles, hearts, sakura
-    caption: 'TokiBox! Bestie Moment',
+    resolution: 1080, // 720, 1080, 2160
+    caption: 'Z-BOX! Bestie Moment',
 
     floatingWindowsOn: true,
     windowSpawnMode: 'hand-create', // hand-create | always
@@ -283,19 +285,25 @@
     }));
   }
 
-  // Camera Setup
+  // Camera Setup with selectable HD / FHD / 4K resolution
   async function startCamera() {
     cameraErrorMsg.classList.add('hidden');
     try {
       if (state.stream) {
         state.stream.getTracks().forEach(t => t.stop());
       }
+      const resMap = {
+        720: { w: 1280, h: 720 },
+        1080: { w: 1920, h: 1080 },
+        2160: { w: 3840, h: 2160 }
+      };
+      const chosen = resMap[state.resolution] || resMap[1080];
       const constraints = {
         audio: false,
         video: {
           facingMode: state.facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 960 }
+          width: { ideal: chosen.w },
+          height: { ideal: chosen.h }
         }
       };
       state.stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -316,9 +324,13 @@
 
   function resizeLiveCanvas() {
     const rect = liveCanvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    liveCanvas.width = Math.max(480, Math.round(rect.width * dpr));
-    liveCanvas.height = Math.max(360, Math.round(rect.height * dpr));
+    const aspect = rect.width / Math.max(1, rect.height);
+    const targetH = state.resolution >= 2160 ? 1440 : state.resolution >= 1080 ? 1080 : 720;
+    const targetW = Math.round(targetH * aspect);
+    liveCanvas.width = Math.max(720, targetW);
+    liveCanvas.height = Math.max(540, targetH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
   }
 
   window.addEventListener('resize', () => {
@@ -1173,7 +1185,7 @@
 
     const sampleW = shots[0].width;
     const sampleH = shots[0].height;
-    const photoW = 720;
+    const photoW = 1080;
 
     let cols, rows;
     if (state.layout === 'single') { cols = 1; rows = 1; }
@@ -1387,7 +1399,7 @@
 
     stripCtx.font = (t === 'zine-news' || t === 'magazine-cover') ? 'bold 34px Georgia, serif' : 'bold 34px "Fredoka", sans-serif';
     stripCtx.textAlign = 'left';
-    let brandTitle = 'TOKIBOX! トキカメ';
+    let brandTitle = 'Z-BOX! ゼッド';
     if (t === 'tokimart') brandTitle = 'TokiMart 🛒';
     else if (t === 'arcade-neon') brandTitle = '1P/2P ARCADE ♥♥♥';
     else if (t === 'zine-news') brandTitle = 'THE BESTIE TIMES';
@@ -1474,11 +1486,11 @@
     stripCtx.textAlign = 'center';
     stripCtx.fillStyle = isDark ? '#fde047' : '#0f172a';
     stripCtx.font = 'bold 28px "Fredoka", sans-serif';
-    stripCtx.fillText(state.caption || 'TokiBox! Bestie Moment', totalW / 2, footerY - 10);
+    stripCtx.fillText(state.caption || 'Z-BOX! Bestie Moment', totalW / 2, footerY - 10);
 
     stripCtx.font = 'bold 14px "JetBrains Mono", monospace';
     stripCtx.fillStyle = isDark ? '#cbd5e1' : '#475569';
-    stripCtx.fillText('TOKIBOX PHOTOBOOTH • HAND-CONTROL EDITION ✨', totalW / 2, footerY + 20);
+    stripCtx.fillText('Z-BOX PHOTOBOOTH • HAND-CONTROL EDITION ✨', totalW / 2, footerY + 20);
 
     const dataUrl = stripCanvas.toDataURL('image/png');
     state.lastResultDataUrl = dataUrl;
@@ -1513,6 +1525,11 @@
     state.handControlOn = !state.handControlOn;
     btnHandControl.classList.toggle('active', state.handControlOn);
     handStatusPill.classList.toggle('hidden', !state.handControlOn || !state.cameraReady);
+  });
+
+  resolutionSelect.addEventListener('change', (e) => {
+    state.resolution = parseInt(e.target.value, 10) || 1080;
+    if (state.cameraReady) startCamera();
   });
 
   btnFlipCam.addEventListener('click', () => {
@@ -1682,7 +1699,7 @@
     if (!state.lastResultDataUrl) return;
     const a = document.createElement('a');
     a.href = state.lastResultDataUrl;
-    a.download = `tokibox-${Date.now()}.png`;
+    a.download = `zbox-${Date.now()}.png`;
     a.click();
   });
 
@@ -1691,11 +1708,11 @@
     try {
       const res = await fetch(state.lastResultDataUrl);
       const blob = await res.blob();
-      const file = new File([blob], `tokibox-${Date.now()}.png`, { type: 'image/png' });
+      const file = new File([blob], `zbox-${Date.now()}.png`, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: 'Hasil Foto TokiBox!',
-          text: 'Lihat hasil fotobox aku di TokiBox! 📸✨',
+          title: 'Hasil Foto Z-BOX!',
+          text: 'Lihat hasil fotobox aku di Z-BOX! 📸✨',
           files: [file]
         });
       } else {

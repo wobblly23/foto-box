@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TokiBox! — Photobooth Y2K, Hand-Control & Cute Pets</title>
+  <title>Z-BOX! — Photobooth Y2K, Hand-Control & Cute Pets</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -16,10 +16,18 @@
     <!-- Top Retro Bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-badge">TOKIBOX!</span>
-        <span class="brand-jp">トキカメ・ボックス</span>
+        <span class="brand-badge">Z-BOX!</span>
+        <span class="brand-jp">ゼッドボックス</span>
       </div>
       <div class="topbar-actions">
+        <label class="mini-select-wrap" title="Resolusi Kamera">
+          <span>🎥</span>
+          <select id="resolutionSelect">
+            <option value="720">HD 720p</option>
+            <option value="1080" selected>FHD 1080p</option>
+            <option value="2160">Ultra 4K</option>
+          </select>
+        </label>
         <button id="btnHandControl" class="icon-btn active" title="Gerakkan Kotak Pakai Tangan (AI)" aria-label="Kontrol Tangan">
           🖐️ <span class="btn-label">Kontrol Tangan</span>
         </button>
@@ -59,12 +67,12 @@
           <div id="cameraStartOverlay" class="camera-start-overlay">
             <div class="start-card">
               <div class="start-window-bar">
-                <span>tokibox_cam.exe</span>
+                <span>zbox_cam.exe</span>
                 <span class="win-dots">_ □ ×</span>
               </div>
               <div class="start-card-body">
                 <div class="start-emoji">📸🖐️🐾</div>
-                <h2>Siap Foto Ala TokiCam?</h2>
+                <h2>Siap Foto di Z-BOX?</h2>
                 <p>Gerakkan & miringkan kotak bingkai langsung pakai <strong>1 atau 2 tanganmu</strong> di udara, plus pet lucu berputar & tema bingkai keren!</p>
                 <button id="btnStartCamera" class="primary-cta">🎥 Nyalakan Kamera</button>
                 <p id="cameraErrorMsg" class="error-msg hidden"></p>
@@ -352,7 +360,7 @@
                 class="text-input"
                 maxlength="34"
                 placeholder="Contoh: Bestie Time! / Zahy & Friends"
-                value="TokiBox! Bestie Moment"
+                value="Z-BOX! Bestie Moment"
               />
             </div>
 
