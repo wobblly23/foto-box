@@ -342,18 +342,20 @@
     handProcessing = false;
     const landmarksList = results.multiHandLandmarks || [];
     detectedHands = landmarksList.map((lm) => {
-      // Index tip = 8, Thumb tip = 4, Middle MCP (palm center) = 9
+      // Track all 5 fingertips: Thumb(4), Index(8), Middle(12), Ring(16), Pinky(20) + Palm(9)
       const idx = lm[8];
       const thumb = lm[4];
       const palm = lm[9];
       const pMapped = mapVideoPointToCanvas(palm.x, palm.y);
       const iMapped = mapVideoPointToCanvas(idx.x, idx.y);
+      const tips = [4, 8, 12, 16, 20].map((tIdx) => mapVideoPointToCanvas(lm[tIdx].x, lm[tIdx].y));
       const pinchDist = Math.hypot(idx.x - thumb.x, idx.y - thumb.y);
       return {
         x: iMapped.x,
         y: iMapped.y,
         palmX: pMapped.x,
         palmY: pMapped.y,
+        tips,
         pinch: pinchDist < 0.075
       };
     });
@@ -1201,14 +1203,20 @@
         }
       } else if (state.petMotion === 'hand-follow') {
         if (detectedHands.length > 0) {
-          const hand = detectedHands[idx % detectedHands.length];
-          const spread = Math.floor(idx / detectedHands.length) * 0.065;
-          const targetX = hand.x + Math.cos(animTime * 2 + pet.phase) * spread;
-          const targetY = hand.y - 0.04 + Math.sin(animTime * 3 + pet.phase) * 0.025;
-          pet.nx += (Math.max(0.06, Math.min(0.94, targetX)) - pet.nx) * 0.38;
-          pet.ny += (Math.max(0.06, Math.min(0.94, targetY)) - pet.ny) * 0.38;
-          pet.angle = Math.sin(animTime * 4 + pet.phase) * 0.28;
-          pet.scale = 1 + Math.sin(animTime * 5 + pet.phase) * 0.1;
+          // Flatten all fingertips across all detected hands (up to 4 hands x 5 fingers = 20 tips!)
+          const allTips = [];
+          for (const h of detectedHands) {
+            if (h.tips && h.tips.length) allTips.push(...h.tips);
+            else allTips.push({ x: h.x, y: h.y });
+          }
+          const tip = allTips[idx % allTips.length];
+          const extraRing = Math.floor(idx / allTips.length) * 0.04;
+          const targetX = tip.x + Math.cos(animTime * 2 + pet.phase) * extraRing;
+          const targetY = tip.y - 0.02 + Math.sin(animTime * 3 + pet.phase) * 0.015;
+          pet.nx += (Math.max(0.05, Math.min(0.95, targetX)) - pet.nx) * 0.45;
+          pet.ny += (Math.max(0.05, Math.min(0.95, targetY)) - pet.ny) * 0.45;
+          pet.angle = Math.sin(animTime * 4 + pet.phase) * 0.25;
+          pet.scale = 0.78 + Math.sin(animTime * 5 + pet.phase) * 0.08;
         } else {
           pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
         }
