@@ -208,6 +208,67 @@
     setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 220);
   }
 
+  // FaceMesh AR Tracking State (for Head-Top & Cheek-Stick stickers/pets!)
+  let faceMeshDetector = null;
+  let faceProcessing = false;
+  let lastFaceTime = 0;
+  let detectedFace = null;
+
+  function initFaceTracking() {
+    if (typeof window.FaceMesh === 'undefined' || faceMeshDetector) return;
+    try {
+      faceMeshDetector = new window.FaceMesh({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+      });
+      faceMeshDetector.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: false,
+        minDetectionConfidence: 0.55,
+        minTrackingConfidence: 0.55
+      });
+      faceMeshDetector.onResults((results) => {
+        faceProcessing = false;
+        const faces = results.multiFaceLandmarks || [];
+        if (!faces.length) {
+          detectedFace = null;
+          return;
+        }
+        const lm = faces[0];
+        const mx = (x) => (state.mirrored ? 1 - x : x);
+        const forehead = lm[10];
+        const chin = lm[152];
+        const lEye = lm[33];
+        const rEye = lm[263];
+        const lCheek = lm[205];
+        const rCheek = lm[425];
+
+        const fx1 = mx(lEye.x), fy1 = lEye.y;
+        const fx2 = mx(rEye.x), fy2 = rEye.y;
+        const dx = fx2 - fx1;
+        const dy = fy2 - fy1;
+        let ang = Math.atan2(dy, dx);
+        if (ang > Math.PI / 2) ang -= Math.PI;
+        if (ang < -Math.PI / 2) ang += Math.PI;
+
+        const eyeDist = Math.hypot(dx, dy);
+        const faceH = Math.hypot(mx(chin.x) - mx(forehead.x), chin.y - forehead.y);
+
+        detectedFace = {
+          headX: mx(forehead.x) + Math.sin(ang) * faceH * 0.24,
+          headY: forehead.y - Math.cos(ang) * faceH * 0.24,
+          leftCheekX: mx(lCheek.x),
+          leftCheekY: lCheek.y,
+          rightCheekX: mx(rCheek.x),
+          rightCheekY: rCheek.y,
+          angle: ang,
+          scale: Math.max(0.65, Math.min(1.6, eyeDist * 5.2))
+        };
+      });
+    } catch (e) {
+      console.warn('FaceMesh init failed:', e);
+    }
+  }
+
   // Initialize MediaPipe Hands
   function initHandTracking() {
     if (typeof window.Hands === 'undefined') {
@@ -1047,14 +1108,41 @@
       }
     }
 
-    // Update pets with 5 dynamic motion modes
-    for (const pet of petEntities) {
+    // Update pets & stickers with 7 dynamic / AR face-tracking modes
+    for (let idx = 0; idx < petEntities.length; idx++) {
+      const pet = petEntities[idx];
       if (dragTarget && dragTarget.kind === 'pet' && dragTarget.ref === pet) continue;
 
       pet.scaleX = 1;
       pet.scaleY = 1;
 
-      if (state.petMotion === 'top-parade') {
+      if (state.petMotion === 'face-head') {
+        if (detectedFace) {
+          const spread = (idx - (petEntities.length - 1) / 2) * 0.085 * detectedFace.scale;
+          const targetX = detectedFace.headX + Math.cos(detectedFace.angle) * spread;
+          const targetY = detectedFace.headY + Math.sin(detectedFace.angle) * spread - Math.abs(Math.sin(animTime * 3 + pet.phase)) * 0.015;
+          pet.nx += (Math.max(0.06, Math.min(0.94, targetX)) - pet.nx) * 0.35;
+          pet.ny += (Math.max(0.06, Math.min(0.94, targetY)) - pet.ny) * 0.35;
+          pet.angle += (detectedFace.angle - pet.angle) * 0.35;
+          pet.scale = detectedFace.scale * 0.92;
+        } else {
+          pet.ny = 0.14 + Math.sin(animTime * 3 + pet.phase) * 0.03;
+          pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
+        }
+      } else if (state.petMotion === 'face-cheek') {
+        if (detectedFace) {
+          const onLeft = idx % 2 === 0;
+          const baseX = onLeft ? detectedFace.leftCheekX : detectedFace.rightCheekX;
+          const baseY = onLeft ? detectedFace.leftCheekY : detectedFace.rightCheekY;
+          const offset = Math.floor(idx / 2) * 0.035;
+          pet.nx += (baseX + (onLeft ? -offset : offset) - pet.nx) * 0.38;
+          pet.ny += (baseY - pet.ny) * 0.38;
+          pet.angle += (detectedFace.angle - pet.angle) * 0.35;
+          pet.scale = detectedFace.scale * 0.68;
+        } else {
+          pet.angle = Math.sin(animTime * 2 + pet.phase) * 0.15;
+        }
+      } else if (state.petMotion === 'top-parade') {
         pet.nx += pet.vx * dt * 1.15;
         if (pet.nx < 0.1) { pet.nx = 0.1; pet.vx = Math.abs(pet.vx); }
         if (pet.nx > 0.9) { pet.nx = 0.9; pet.vx = -Math.abs(pet.vx); }
@@ -1458,6 +1546,16 @@
         handProcessing = true;
         lastHandTime = now;
         handsDetector.send({ image: videoEl }).catch(() => { handProcessing = false; });
+      }
+
+      // Feed MediaPipe FaceMesh at ~15fps only when head/cheek AR mode is active
+      if (state.petsOn && (state.petMotion === 'face-head' || state.petMotion === 'face-cheek')) {
+        if (!faceMeshDetector) initFaceTracking();
+        if (faceMeshDetector && !faceProcessing && now - lastFaceTime > 66 && videoEl.readyState >= 2) {
+          faceProcessing = true;
+          lastFaceTime = now;
+          faceMeshDetector.send({ image: videoEl }).catch(() => { faceProcessing = false; });
+        }
       }
 
       updatePhysics(dt);

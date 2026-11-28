@@ -8,8 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- MediaPipe Hands for real-time hand gesture control of floating frames -->
+  <!-- MediaPipe Hands & FaceMesh for real-time hand & face AR tracking -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -398,9 +399,11 @@
             </div>
 
             <div class="control-group">
-              <h3>💫 Mode Gerak Pet (5 Gaya)</h3>
+              <h3>💫 Mode Gerak &amp; Tempel Wajah (7 Gaya)</h3>
               <div class="chip-grid" id="petMotionOptions">
                 <button class="choice-chip active" data-pmotion="top-parade">👑 Berputar di Atas</button>
+                <button class="choice-chip" data-pmotion="face-head">🎩 Ikut di Atas Kepala</button>
+                <button class="choice-chip" data-pmotion="face-cheek">🌸 Nempel di Pipi</button>
                 <button class="choice-chip" data-pmotion="halo-orbit">🌀 Orbit Melingkar</button>
                 <button class="choice-chip" data-pmotion="squash-bounce">🦘 Lompat Kenyal</button>
                 <button class="choice-chip" data-pmotion="zigzag-fly">🦋 Terbang Zig-Zag</button>
