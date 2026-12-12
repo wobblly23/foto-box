@@ -9,10 +9,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <!-- MediaPipe Hands & Tasks-Vision FaceLandmarker (no WASM collision!) -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <script type="module">
-    import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-    window.ZBoxVision = { FaceLandmarker, FilesetResolver };
+    import { FaceLandmarker, HandLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+    window.ZBoxVision = { FaceLandmarker, HandLandmarker, FilesetResolver };
+    window.dispatchEvent(new Event('zbox-vision-ready'));
   </script>
 </head>
 <body>
@@ -60,7 +60,18 @@
     <!-- Main Workspace -->
     <main class="workspace">
       <!-- Left / Top: Camera Stage -->
-      <section class="stage-column">
+      <section class="stage-column" id="stageColumn">
+        <!-- Photo Ratio & Fullscreen Toolbar -->
+        <div class="stage-toolbar">
+          <div class="ratio-group" id="ratioOptions">
+            <button class="ratio-chip" data-ratio="4:3" title="Lanskap 4:3">▭ 4:3</button>
+            <button class="ratio-chip" data-ratio="16:9" title="Layar Lebar 16:9">▬ 16:9</button>
+            <button class="ratio-chip" data-ratio="1:1" title="Kotak 1:1">◻ 1:1</button>
+            <button class="ratio-chip" data-ratio="3:4" title="Potret 3:4">▯ 3:4</button>
+            <button class="ratio-chip" data-ratio="9:16" title="Potret 9:16">▮ 9:16</button>
+          </div>
+          <button id="btnFullscreen" class="pill-btn" title="Layar Penuh">⛶ <span class="btn-label">Layar Penuh</span></button>
+        </div>
         <div class="stage-frame" id="stageFrame">
           <video id="videoEl" autoplay playsinline muted></video>
           <canvas id="liveCanvas"></canvas>

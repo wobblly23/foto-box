@@ -175,6 +175,68 @@ html, body {
   gap: 10px;
 }
 
+.stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ratio-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ratio-chip {
+  background: var(--paper-soft);
+  border: 2px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.ratio-chip.active {
+  background: var(--accent-yellow);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+body.no-scroll {
+  overflow: hidden;
+}
+
+.stage-column.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  padding: 12px;
+  background: #0f172a;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.stage-column.is-fullscreen .stage-toolbar,
+.stage-column.is-fullscreen .shutter-bar,
+.stage-column.is-fullscreen .live-action-banner,
+.stage-column.is-fullscreen .box-control-bar {
+  width: 100%;
+  max-width: 780px;
+}
+
+.stage-column.is-fullscreen .shutter-bar {
+  border-top-color: rgba(255, 255, 255, 0.25);
+}
+
 .stage-frame {
   position: relative;
   width: 100%;

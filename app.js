@@ -235,49 +235,143 @@
     return { x: nx, y: ny };
   }
 
-  // FaceLandmarker AR Tracking State (Tasks-Vision — zero WASM collision with Hands!)
+  // Unified Tasks-Vision AI (Face + Hands on ONE engine — no WASM conflicts!)
+  const VISION_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  let visionFileset = null;
   let faceLandmarker = null;
-  let faceInitStarted = false;
-  let lastFaceTime = 0;
+  let handLandmarker = null;
+  let visionInitStarted = false;
+  let visionStatus = 'idle'; // idle | loading | ready | error
+  let faceCpuRetried = false;
+  let handCpuRetried = false;
+  let lastVisionTime = 0;
+  let lastVisionTs = 0;
+  let visionToggle = false;
   let detectedFaces = [];
 
-  async function initFaceTracking() {
-    if (faceInitStarted || !window.ZBoxVision) return;
-    faceInitStarted = true;
+  function faceOptions(delegate) {
+    return {
+      baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+      runningMode: 'VIDEO',
+      numFaces: 2,
+      minFaceDetectionConfidence: 0.4,
+      minFacePresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4
+    };
+  }
+
+  function handOptions(delegate) {
+    return {
+      baseOptions: { modelAssetPath: HAND_MODEL, delegate },
+      runningMode: 'VIDEO',
+      numHands: 4, // 2 people x 2 hands
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    };
+  }
+
+  async function createWithFallback(Cls, optsFn) {
     try {
-      const { FaceLandmarker, FilesetResolver } = window.ZBoxVision;
-      const fileset = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-      );
-      faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: {
-          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU'
-        },
-        runningMode: 'VIDEO',
-        numFaces: 2,
-        minFaceDetectionConfidence: 0.45,
-        minFacePresenceConfidence: 0.45,
-        minTrackingConfidence: 0.45
-      });
+      return await Cls.createFromOptions(visionFileset, optsFn('GPU'));
     } catch (e) {
-      console.warn('FaceLandmarker GPU failed, trying CPU:', e);
+      console.warn('GPU delegate failed, using CPU:', e);
+      return await Cls.createFromOptions(visionFileset, optsFn('CPU'));
+    }
+  }
+
+  async function initVision() {
+    if (visionInitStarted || !window.ZBoxVision) return;
+    visionInitStarted = true;
+    visionStatus = 'loading';
+    try {
+      const { FaceLandmarker, HandLandmarker, FilesetResolver } = window.ZBoxVision;
+      visionFileset = await FilesetResolver.forVisionTasks(VISION_WASM);
+      const [f, h] = await Promise.all([
+        createWithFallback(FaceLandmarker, faceOptions).catch((e) => { console.warn('Face AI failed:', e); return null; }),
+        createWithFallback(HandLandmarker, handOptions).catch((e) => { console.warn('Hand AI failed:', e); return null; })
+      ]);
+      faceLandmarker = f;
+      handLandmarker = h;
+      visionStatus = (f || h) ? 'ready' : 'error';
+    } catch (e) {
+      console.warn('Vision init failed:', e);
+      visionStatus = 'error';
+      visionInitStarted = false; // allow retry
+    }
+  }
+
+  window.addEventListener('zbox-vision-ready', () => {
+    if (state.cameraReady) initVision();
+  });
+
+  // Recreate a landmarker on CPU if GPU inference throws at runtime
+  async function recreateOnCpu(kind) {
+    try {
+      const { FaceLandmarker, HandLandmarker } = window.ZBoxVision;
+      if (kind === 'face') faceLandmarker = await FaceLandmarker.createFromOptions(visionFileset, faceOptions('CPU'));
+      else handLandmarker = await HandLandmarker.createFromOptions(visionFileset, handOptions('CPU'));
+    } catch (e) {
+      console.warn('CPU recreate failed:', e);
+    }
+  }
+
+  function runVisionDetection(now, needFace, needHands) {
+    if (videoEl.readyState < 2 || now - lastVisionTime < 40) return;
+    lastVisionTime = now;
+    const ts = Math.max(Math.round(now), lastVisionTs + 1);
+    lastVisionTs = ts;
+
+    // Alternate face/hand frames when both are needed to keep FPS smooth on HP
+    const doFace = needFace && faceLandmarker && (!needHands || !handLandmarker || visionToggle);
+    const doHands = !doFace && needHands && handLandmarker;
+    visionToggle = !visionToggle;
+
+    if (doFace) {
       try {
-        const { FaceLandmarker, FilesetResolver } = window.ZBoxVision;
-        const fileset = await FilesetResolver.forVisionTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-        );
-        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
-          },
-          runningMode: 'VIDEO',
-          numFaces: 2
-        });
-      } catch (e2) {
-        console.warn('FaceLandmarker init failed:', e2);
-        faceInitStarted = false;
+        const res = faceLandmarker.detectForVideo(videoEl, ts);
+        processFaceLandmarks(res.faceLandmarks);
+      } catch (e) {
+        if (!faceCpuRetried) {
+          faceCpuRetried = true;
+          const old = faceLandmarker;
+          faceLandmarker = null;
+          try { old.close(); } catch (_) {}
+          recreateOnCpu('face');
+        }
       }
+    } else if (doHands) {
+      try {
+        const res = handLandmarker.detectForVideo(videoEl, ts);
+        onHandResults({ multiHandLandmarks: res.landmarks || [] });
+      } catch (e) {
+        if (!handCpuRetried) {
+          handCpuRetried = true;
+          const old = handLandmarker;
+          handLandmarker = null;
+          try { old.close(); } catch (_) {}
+          recreateOnCpu('hand');
+        }
+      }
+    }
+  }
+
+  function updateFaceStatusPill() {
+    handStatusPill.classList.remove('hidden');
+    if (visionStatus === 'loading' || (!faceLandmarker && visionStatus !== 'error')) {
+      handStatusPill.classList.remove('detected');
+      handStatusText.textContent = '⏳ Memuat AI pelacak wajah...';
+    } else if (!faceLandmarker) {
+      handStatusPill.classList.remove('detected');
+      handStatusText.textContent = '⚠️ AI wajah gagal dimuat, cek koneksi internet';
+    } else if (detectedFaces.length) {
+      handStatusPill.classList.add('detected');
+      handStatusText.textContent = `😊 ${detectedFaces.length} wajah terdeteksi! Stiker menempel`;
+    } else {
+      handStatusPill.classList.remove('detected');
+      handStatusText.textContent = '🙂 Arahkan wajah ke kamera ya!';
     }
   }
 
@@ -316,30 +410,7 @@
     }).sort((a, b) => a.headX - b.headX);
   }
 
-  // Initialize MediaPipe Hands
-  function initHandTracking() {
-    if (typeof window.Hands === 'undefined') {
-      handStatusText.textContent = '🖐️ Kontrol Tangan tidak tersedia (pakai sentuh/geser)';
-      return;
-    }
-    try {
-      handsDetector = new window.Hands({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-      });
-      handsDetector.setOptions({
-        maxNumHands: 4, // Supports 2 people (up to 4 hands simultaneously!)
-        modelComplexity: 0, // Fast on mobile HP & laptop
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.55
-      });
-      handsDetector.onResults(onHandResults);
-    } catch (e) {
-      console.warn('Hand tracking init failed:', e);
-    }
-  }
-
   function onHandResults(results) {
-    handProcessing = false;
     const landmarksList = results.multiHandLandmarks || [];
     detectedHands = landmarksList.map((lm) => {
       // Track all 5 fingertips: Thumb(4), Index(8), Middle(12), Ring(16), Pinky(20) + Palm(9)
@@ -360,7 +431,8 @@
       };
     });
 
-    if (state.handControlOn && state.cameraReady) {
+    const faceModeActive = state.petsOn && (state.petMotion === 'face-head' || state.petMotion === 'face-cheek');
+    if (state.handControlOn && state.cameraReady && !faceModeActive) {
       handStatusPill.classList.remove('hidden');
       if (detectedHands.length >= 2) {
         handStatusPill.classList.add('detected');
@@ -445,8 +517,7 @@
       btnCapture.disabled = false;
       if (state.handControlOn) handStatusPill.classList.remove('hidden');
       resizeLiveCanvas();
-      if (!handsDetector) initHandTracking();
-      if (!faceLandmarker && !faceInitStarted) initFaceTracking();
+      initVision();
     } catch (err) {
       cameraErrorMsg.textContent = 'Tidak bisa mengakses kamera. Pastikan izin kamera aktif & gunakan HTTPS (atau localhost).';
       cameraErrorMsg.classList.remove('hidden');
@@ -456,16 +527,97 @@
   function resizeLiveCanvas() {
     const rect = liveCanvas.parentElement.getBoundingClientRect();
     const aspect = rect.width / Math.max(1, rect.height);
-    const targetH = state.resolution >= 2160 ? 1440 : state.resolution >= 1080 ? 1080 : 720;
-    const targetW = Math.round(targetH * aspect);
-    liveCanvas.width = Math.max(720, targetW);
-    liveCanvas.height = Math.max(540, targetH);
+    // Keep EXACT display aspect so overlays (stickers, face/hand AR) line up perfectly
+    const baseRes = state.resolution >= 2160 ? 1440 : state.resolution >= 1080 ? 1080 : 720;
+    let cw, ch;
+    if (aspect >= 1) {
+      ch = baseRes;
+      cw = Math.round(baseRes * aspect);
+    } else {
+      cw = baseRes;
+      ch = Math.round(baseRes / aspect);
+    }
+    if (liveCanvas.width !== cw || liveCanvas.height !== ch) {
+      liveCanvas.width = cw;
+      liveCanvas.height = ch;
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
   }
 
-  window.addEventListener('resize', () => {
+  // Photo Ratio (Landscape / Widescreen / Square / Portrait) & Fullscreen
+  const stageColumn = document.getElementById('stageColumn');
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  if (!state.ratio) state.ratio = window.innerWidth <= 860 ? '3:4' : '4:3';
+
+  function syncRatioChips() {
+    document.querySelectorAll('#ratioOptions .ratio-chip').forEach((el) => {
+      el.classList.toggle('active', el.dataset.ratio === state.ratio);
+    });
+  }
+
+  function fitStageFrame() {
+    const [rw, rh] = String(state.ratio || '4:3').split(':').map(Number);
+    if (stageColumn.classList.contains('is-fullscreen')) {
+      let used = 0;
+      for (const child of stageColumn.children) {
+        if (child === stageFrame || child.offsetParent === null) continue;
+        used += child.offsetHeight + 10;
+      }
+      const availW = stageColumn.clientWidth - 24;
+      const availH = stageColumn.clientHeight - 24 - used;
+      const w = Math.max(160, Math.min(availW, (availH * rw) / rh));
+      stageFrame.style.width = `${Math.round(w)}px`;
+      stageFrame.style.height = `${Math.round((w * rh) / rw)}px`;
+      stageFrame.style.aspectRatio = '';
+    } else {
+      stageFrame.style.width = '';
+      stageFrame.style.height = '';
+      stageFrame.style.aspectRatio = `${rw} / ${rh}`;
+    }
     if (state.cameraReady) resizeLiveCanvas();
+  }
+
+  function setFullscreen(on) {
+    stageColumn.classList.toggle('is-fullscreen', on);
+    document.body.classList.toggle('no-scroll', on);
+    btnFullscreen.innerHTML = on ? '✕ <span class="btn-label">Keluar</span>' : '⛶ <span class="btn-label">Layar Penuh</span>';
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch (_) {}
+    requestAnimationFrame(fitStageFrame);
+    setTimeout(fitStageFrame, 300);
+  }
+
+  btnFullscreen.addEventListener('click', () => {
+    setFullscreen(!stageColumn.classList.contains('is-fullscreen'));
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && stageColumn.classList.contains('is-fullscreen')) {
+      setFullscreen(false);
+    } else {
+      setTimeout(fitStageFrame, 150);
+    }
+  });
+
+  document.querySelectorAll('#ratioOptions .ratio-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.ratio = btn.dataset.ratio;
+      syncRatioChips();
+      fitStageFrame();
+      if (typeof savePrefsToCookie === 'function') setTimeout(savePrefsToCookie, 50);
+    });
+  });
+
+  window.addEventListener('orientationchange', () => setTimeout(fitStageFrame, 300));
+
+  window.addEventListener('resize', () => {
+    fitStageFrame();
   });
 
   function getCanvasFilterString(filterName) {
@@ -1021,7 +1173,7 @@
     // 1) 2 hands present -> 'forming' (follows hands, scales & tilts)
     // 2) Hands lowered   -> 'parked' (STAYS STILL in place for 4s so you can move your head inside & capture!)
     if (state.floatingWindowsOn && state.windowSpawnMode === 'hand-create') {
-      if (state.handControlOn && detectedHands.length >= 2 && animTime > handBox.cooldownUntil) {
+      if (state.handControlOn && detectedHands.length >= 2 && animTime > handBox.cooldownUntil && handBox.phase !== 'parked') {
         const h1 = detectedHands[0];
         const h2 = detectedHands[1];
         const midX = (h1.palmX + h2.palmX) / 2;
@@ -1619,25 +1771,12 @@
     lastFrameTime = now;
 
     if (state.cameraReady) {
-      // Feed MediaPipe Hands at ~16fps (for Hand Frame Control OR Hand-Follow Pets/Stickers)
+      // Unified AI detection (hands + faces) on one Tasks-Vision engine
       const needHands = state.handControlOn || (state.petsOn && state.petMotion === 'hand-follow');
-      if (needHands && handsDetector && !handProcessing && now - lastHandTime > 60 && videoEl.readyState >= 2) {
-        handProcessing = true;
-        lastHandTime = now;
-        handsDetector.send({ image: videoEl }).catch(() => { handProcessing = false; });
-      }
-
-      // Run FaceLandmarker at ~20fps when head/cheek AR mode is active
-      if (state.petsOn && (state.petMotion === 'face-head' || state.petMotion === 'face-cheek')) {
-        if (!faceLandmarker && !faceInitStarted) initFaceTracking();
-        if (faceLandmarker && now - lastFaceTime > 50 && videoEl.readyState >= 2) {
-          lastFaceTime = now;
-          try {
-            const res = faceLandmarker.detectForVideo(videoEl, now);
-            processFaceLandmarks(res.faceLandmarks);
-          } catch (_) {}
-        }
-      }
+      const needFace = state.petsOn && (state.petMotion === 'face-head' || state.petMotion === 'face-cheek');
+      if ((needHands || needFace) && !visionInitStarted) initVision();
+      runVisionDetection(now, needFace, needHands);
+      if (needFace) updateFaceStatusPill();
 
       updatePhysics(dt);
       renderSceneToContext(ctx, liveCanvas.width, liveCanvas.height, true);
@@ -1991,7 +2130,7 @@
 
     const sampleW = shots[0].width;
     const sampleH = shots[0].height;
-    const photoW = 1080;
+    const photoW = sampleH > sampleW ? 820 : 1080;
 
     let cols, rows;
     if (state.layout === 'single') { cols = 1; rows = 1; }
@@ -2732,8 +2871,8 @@
         windowSpawnMode: state.windowSpawnMode,
         petMotion: state.petMotion,
         selectedPets: Array.from(state.selectedPets),
-        caption: state.caption
-      };
+        caption: state.caption,
+        ratio: state.ratio      };
       const encoded = encodeURIComponent(JSON.stringify(payload));
       document.cookie = `zbox_prefs=${encoded}; max-age=${7 * 86400}; path=/; SameSite=Lax`;
     } catch (_) {}
@@ -2763,6 +2902,7 @@
         state.selectedPets = new Set(data.selectedPets);
       }
       if (typeof data.caption === 'string') state.caption = data.caption;
+      if (typeof data.ratio === 'string' && /^\d+:\d+$/.test(data.ratio)) state.ratio = data.ratio;
 
       // Sync UI controls with restored cookie preferences
       const syncChip = (sel, attr, val) => {
@@ -2836,6 +2976,8 @@
   }
   updateCookieStatusUI();
   loadPrefsFromCookie();
+  syncRatioChips();
+  fitStageFrame();
   initFloatingWindows();
   initPetEntities();
   requestAnimationFrame(renderLoop);
