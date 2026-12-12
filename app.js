@@ -1588,91 +1588,6 @@
     targetCtx.restore();
   }
 
-  // Draw Aesthetic Live Selected Theme Frame Overlay on Camera Stage
-  function drawLiveThemeFrame(targetCtx, w, h) {
-    const t = state.theme;
-    targetCtx.save();
-
-    if (t === 'tokicam-blue' || t === 'tokicam-maroon') {
-      const col = t === 'tokicam-maroon' ? '#842525' : '#0a4da2';
-      targetCtx.strokeStyle = col;
-      targetCtx.lineWidth = 14;
-      targetCtx.strokeRect(7, 7, w - 14, h - 14);
-      targetCtx.strokeStyle = '#ffffff';
-      targetCtx.lineWidth = 2;
-      targetCtx.strokeRect(14, 14, w - 28, h - 28);
-    } else if (t === 'tokimart') {
-      targetCtx.fillStyle = '#fde047';
-      targetCtx.fillRect(0, 0, w, 14);
-      targetCtx.fillStyle = '#dc2626';
-      targetCtx.fillRect(0, 14, w, 5);
-      targetCtx.fillRect(0, h - 10, w, 10);
-    } else if (t === 'sakura-dream' || t === 'bestie-pastel' || t === 'love-xoxo') {
-      const c1 = t === 'love-xoxo' ? '#f43f5e' : '#f472b6';
-      targetCtx.strokeStyle = c1;
-      targetCtx.lineWidth = 10;
-      targetCtx.strokeRect(5, 5, w - 10, h - 10);
-      targetCtx.strokeStyle = '#fff';
-      targetCtx.setLineDash([8, 6]);
-      targetCtx.lineWidth = 2;
-      targetCtx.strokeRect(13, 13, w - 26, h - 26);
-      targetCtx.setLineDash([]);
-      targetCtx.font = '24px sans-serif';
-      const emo = t === 'love-xoxo' ? '💖' : t === 'sakura-dream' ? '🌸' : '🎀';
-      targetCtx.fillText(emo, 18, 36);
-      targetCtx.fillText(emo, w - 42, h - 22);
-    } else if (t === 'anime-manga') {
-      targetCtx.strokeStyle = '#0f172a';
-      targetCtx.lineWidth = 8;
-      targetCtx.strokeRect(4, 4, w - 8, h - 8);
-      targetCtx.fillStyle = '#ec4899';
-      targetCtx.font = 'bold 18px "Fredoka", sans-serif';
-      targetCtx.fillText('キラキラ★', 18, h - 20);
-    } else if (t === 'arcade-neon') {
-      targetCtx.strokeStyle = '#00f5d4';
-      targetCtx.lineWidth = 5;
-      targetCtx.strokeRect(6, 6, w - 12, h - 12);
-      targetCtx.fillStyle = '#f43f5e';
-      targetCtx.font = 'bold 16px "JetBrains Mono", monospace';
-      targetCtx.fillText('1P ♥♥♥', 18, h - 18);
-    } else if (t === 'checker-pop') {
-      const sq = 16;
-      for (let x = 0; x < w; x += sq) {
-        targetCtx.fillStyle = (x / sq) % 2 === 0 ? '#111827' : '#ffffff';
-        targetCtx.fillRect(x, 0, sq, 10);
-        targetCtx.fillRect(x, h - 10, sq, 10);
-      }
-    } else if (t === 'holo-y2k') {
-      const g = targetCtx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#67e8f9');
-      g.addColorStop(0.5, '#f0abfc');
-      g.addColorStop(1, '#fde047');
-      targetCtx.strokeStyle = g;
-      targetCtx.lineWidth = 10;
-      targetCtx.strokeRect(5, 5, w - 10, h - 10);
-    } else if (t === 'film-35mm') {
-      targetCtx.fillStyle = '#18181b';
-      targetCtx.fillRect(0, 0, 22, h);
-      targetCtx.fillRect(w - 22, 0, 22, h);
-      targetCtx.fillStyle = '#f4f4f5';
-      for (let fy = 14; fy < h - 14; fy += 28) {
-        targetCtx.fillRect(5, fy, 12, 10);
-        targetCtx.fillRect(w - 17, fy, 12, 10);
-      }
-    } else if (t === 'balloon-party' || t === 'cartoon-sky' || t === 'pet-party') {
-      targetCtx.strokeStyle = t === 'cartoon-sky' ? '#38bdf8' : t === 'pet-party' ? '#22c55e' : '#facc15';
-      targetCtx.lineWidth = 10;
-      targetCtx.strokeRect(5, 5, w - 10, h - 10);
-      const emo = t === 'balloon-party' ? '🎈' : t === 'cartoon-sky' ? '☁️' : '🐾';
-      targetCtx.font = '24px sans-serif';
-      targetCtx.fillText(emo, 16, h - 20);
-    } else {
-      targetCtx.strokeStyle = t === 'magazine-cover' ? '#f43f5e' : '#0f172a';
-      targetCtx.lineWidth = 8;
-      targetCtx.strokeRect(4, 4, w - 8, h - 8);
-    }
-    targetCtx.restore();
-  }
 
   function renderSceneToContext(targetCtx, w, h, showHandCursors) {
     targetCtx.clearRect(0, 0, w, h);
@@ -2100,6 +2015,178 @@
       c.beginPath();
       c.arc(r * 0.1, -r * 0.2, r * 0.22, 0, Math.PI * 2);
       c.fill();
+    } else if (kind === 'daisy') {
+      c.fillStyle = col;
+      c.strokeStyle = 'rgba(24,24,27,0.35)';
+      c.lineWidth = Math.max(1, r * 0.05);
+      for (let i = 0; i < 8; i++) {
+        c.save();
+        c.rotate((i * Math.PI) / 4);
+        c.beginPath();
+        c.ellipse(0, -r * 0.56, r * 0.2, r * 0.42, 0, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.restore();
+      }
+      c.fillStyle = '#fbbf24';
+      c.beginPath();
+      c.arc(0, 0, r * 0.27, 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 'bow') {
+      c.fillStyle = col;
+      c.strokeStyle = 'rgba(24,24,27,0.4)';
+      c.lineWidth = Math.max(1.5, r * 0.07);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(-r * 0.4, -r * 0.95, -r * 1.15, -r * 0.7, -r * 0.95, 0);
+      c.bezierCurveTo(-r * 1.15, r * 0.7, -r * 0.4, r * 0.95, 0, 0);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(r * 0.4, -r * 0.95, r * 1.15, -r * 0.7, r * 0.95, 0);
+      c.bezierCurveTo(r * 1.15, r * 0.7, r * 0.4, r * 0.95, 0, 0);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(-r * 0.1, r * 0.15);
+      c.lineTo(-r * 0.45, r * 0.95);
+      c.lineTo(-r * 0.02, r * 0.7);
+      c.lineTo(r * 0.1, r * 0.95);
+      c.lineTo(r * 0.12, r * 0.15);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = 'rgba(0,0,0,0.18)';
+      c.beginPath();
+      c.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.beginPath();
+      c.ellipse(-r * 0.6, -r * 0.22, r * 0.16, r * 0.08, -0.4, 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 'catface') {
+      c.fillStyle = col;
+      c.strokeStyle = '#18181b';
+      c.lineWidth = Math.max(1.5, r * 0.08);
+      c.beginPath();
+      c.moveTo(-r * 0.78, -r * 0.1);
+      c.lineTo(-r * 0.62, -r * 0.95);
+      c.lineTo(-r * 0.12, -r * 0.55);
+      c.moveTo(r * 0.78, -r * 0.1);
+      c.lineTo(r * 0.62, -r * 0.95);
+      c.lineTo(r * 0.12, -r * 0.55);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(0, 0, r * 0.85, r * 0.72, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#fda4af';
+      c.beginPath();
+      c.arc(-r * 0.5, r * 0.12, r * 0.14, 0, Math.PI * 2);
+      c.arc(r * 0.5, r * 0.12, r * 0.14, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#18181b';
+      c.beginPath();
+      c.arc(-r * 0.32, -r * 0.08, r * 0.08, 0, Math.PI * 2);
+      c.arc(r * 0.32, -r * 0.08, r * 0.08, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#f472b6';
+      c.beginPath();
+      c.arc(0, r * 0.1, r * 0.07, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#18181b';
+      c.lineWidth = Math.max(1, r * 0.045);
+      c.beginPath();
+      c.moveTo(-r * 0.95, r * 0.02); c.lineTo(-r * 0.55, r * 0.1);
+      c.moveTo(-r * 0.95, r * 0.22); c.lineTo(-r * 0.55, r * 0.2);
+      c.moveTo(r * 0.95, r * 0.02); c.lineTo(r * 0.55, r * 0.1);
+      c.moveTo(r * 0.95, r * 0.22); c.lineTo(r * 0.55, r * 0.2);
+      c.stroke();
+    } else if (kind === 'smiley') {
+      c.fillStyle = col;
+      c.strokeStyle = '#18181b';
+      c.lineWidth = Math.max(1.5, r * 0.08);
+      c.beginPath();
+      c.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#18181b';
+      c.beginPath();
+      c.arc(-r * 0.28, -r * 0.18, r * 0.09, 0, Math.PI * 2);
+      c.arc(r * 0.28, -r * 0.18, r * 0.09, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.arc(0, r * 0.05, r * 0.4, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.stroke();
+    } else if (kind === 'star5') {
+      c.fillStyle = col;
+      c.strokeStyle = '#18181b';
+      c.lineWidth = Math.max(1.5, r * 0.08);
+      c.lineJoin = 'round';
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.beginPath();
+      c.arc(-r * 0.18, -r * 0.2, r * 0.1, 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 'moon') {
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(0, 0, r * 0.8, 0.35 * Math.PI, 1.65 * Math.PI);
+      c.arc(r * 0.35, -r * 0.05, r * 0.66, 1.5 * Math.PI, 0.5 * Math.PI, true);
+      c.closePath();
+      c.fill();
+    } else if (kind === 'cherry') {
+      c.strokeStyle = '#3f6212';
+      c.lineWidth = Math.max(1.5, r * 0.09);
+      c.beginPath();
+      c.moveTo(-r * 0.4, r * 0.35);
+      c.quadraticCurveTo(-r * 0.1, -r * 0.6, r * 0.25, -r * 0.85);
+      c.moveTo(r * 0.4, r * 0.4);
+      c.quadraticCurveTo(r * 0.35, -r * 0.5, r * 0.25, -r * 0.85);
+      c.stroke();
+      c.fillStyle = col;
+      c.strokeStyle = 'rgba(24,24,27,0.4)';
+      c.beginPath();
+      c.arc(-r * 0.4, r * 0.45, r * 0.38, 0, Math.PI * 2);
+      c.arc(r * 0.42, r * 0.5, r * 0.38, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.beginPath();
+      c.arc(-r * 0.52, r * 0.33, r * 0.09, 0, Math.PI * 2);
+      c.arc(r * 0.3, r * 0.38, r * 0.09, 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 'lollipop') {
+      c.strokeStyle = '#e5e7eb';
+      c.lineWidth = Math.max(2, r * 0.12);
+      c.beginPath();
+      c.moveTo(0, r * 0.2);
+      c.lineTo(0, r * 1.2);
+      c.stroke();
+      c.fillStyle = col;
+      c.strokeStyle = '#18181b';
+      c.lineWidth = Math.max(1.5, r * 0.07);
+      c.beginPath();
+      c.arc(0, -r * 0.2, r * 0.7, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(1.5, r * 0.1);
+      c.beginPath();
+      for (let a = 0; a < Math.PI * 5; a += 0.2) {
+        const rr = (a / (Math.PI * 5)) * r * 0.55;
+        c.lineTo(Math.cos(a) * rr, -r * 0.2 + Math.sin(a) * rr);
+      }
+      c.stroke();
     }
     c.restore();
   }
@@ -2121,6 +2208,231 @@
       c.fill();
     }
     c.restore();
+  }
+
+  // ---- Cute Vector Frame Toolkit (no basic emojis!) ----
+  function orn(c, kind, x, y, r, col, rot = 0) {
+    c.save();
+    c.translate(x, y);
+    if (rot) c.rotate(rot);
+    drawVectorOrnament(c, kind, 0, 0, r, col);
+    c.restore();
+  }
+
+  // Live camera frame style per theme
+  const LIVE_FRAMES = {
+    'tokicam-blue': { c: '#0a4da2', a: '#ffffff', style: 'double', orn: ['star4', 'star5'], oc: ['#93c5fd', '#fde047'] },
+    'tokicam-maroon': { c: '#7f1d1d', a: '#fecaca', style: 'stitch', orn: ['star4', 'rose'], oc: ['#fde047', '#dc2626'] },
+    'stamp-navy': { c: '#122b52', a: '#f8fafc', style: 'perf', orn: ['star4', 'moon'], oc: ['#fde047', '#fef9c3'] },
+    'stamp-burgundy': { c: '#73292d', a: '#e7d8c3', style: 'perf', orn: ['waxseal', 'rose'], oc: ['#991b1b', '#b91c1c'] },
+    'stamp-clip': { c: '#6e272b', a: '#fffdf7', style: 'perf', orn: ['binderclip', 'waxseal'], oc: ['#18181b', '#7f1d1d'] },
+    'floral-blush': { c: '#f4a9a0', a: '#fffdf7', style: 'scallop', orn: ['daisy', 'butterfly'], oc: ['#fffdf7', '#fecdd3'] },
+    'lace-linen': { c: '#6b2a28', a: '#fffdf7', style: 'scallop', orn: ['star4', 'daisy'], oc: ['#fde68a', '#fffdf7'] },
+    'scrapbook-tape': { c: '#64171c', a: '#e6c67e', style: 'stitch', orn: ['washitape', 'rose', 'heart', 'binderclip'], oc: ['#e6c67e', '#dc2626', '#fffdf7', '#d4d4d8'] },
+    'denim-film': { c: '#4f6d9a', a: '#ebe5d5', style: 'stitch', orn: ['sakura', 'star4'], oc: ['#1d4ed8', '#e0f2fe'] },
+    'birthday-wine': { c: '#6b1d24', a: '#f4f1ea', style: 'scallop', orn: ['cake', 'lollipop', 'star5'], oc: ['#ffffff', '#f472b6', '#fde047'] },
+    'yellow-pop': { c: '#ffd43b', a: '#0d9488', style: 'stitch', orn: ['smiley', 'bolt'], oc: ['#fde047', '#f43f5e'] },
+    'bestie-pastel': { c: '#f9a8d4', a: '#ffffff', style: 'scallop', orn: ['bow', 'heart', 'star4'], oc: ['#ec4899', '#f472b6', '#8b5cf6'] },
+    'sakura-dream': { c: '#f9a8d4', a: '#ffffff', style: 'scallop', orn: ['sakura'], oc: ['#f472b6', '#fb7185'] },
+    'love-xoxo': { c: '#fb7185', a: '#ffffff', style: 'stitch', orn: ['heart', 'cherry'], oc: ['#e11d48', '#dc2626'] },
+    'pet-party': { c: '#86efac', a: '#ffffff', style: 'scallop', orn: ['catface', 'paw'], oc: ['#fff7ed', '#16a34a'] },
+    'balloon-party': { c: '#fde047', a: '#f43f5e', style: 'scallop', orn: ['balloon', 'star5', 'lollipop'], oc: ['#f43f5e', '#fde047', '#38bdf8'] },
+    'cartoon-sky': { c: '#38bdf8', a: '#ffffff', style: 'scallop', orn: ['cloud', 'star5'], oc: ['#ffffff', '#fde047'] },
+    'arcade-neon': { c: '#00f5d4', a: '#f43f5e', style: 'neon', orn: ['heart', 'bolt'], oc: ['#f43f5e', '#fde047'] },
+    'anime-manga': { c: '#18181b', a: '#ec4899', style: 'dots', orn: ['star4', 'heart'], oc: ['#ec4899', '#f472b6'] },
+    'zine-news': { c: '#18181b', a: '#f3ede2', style: 'double', orn: ['star4'], oc: ['#18181b'] },
+    'magazine-cover': { c: '#f43f5e', a: '#18181b', style: 'double', orn: ['star4', 'star5'], oc: ['#fde047', '#ffffff'] }
+  };
+
+  function drawBorderStyle(c, w, h, cfg, s) {
+    const b = 10 * s;
+    const band = (th, col) => {
+      c.fillStyle = col;
+      c.fillRect(0, 0, w, th);
+      c.fillRect(0, h - th, w, th);
+      c.fillRect(0, 0, th, h);
+      c.fillRect(w - th, 0, th, h);
+    };
+    c.save();
+    if (cfg.style === 'scallop') {
+      band(b, cfg.c);
+      c.fillStyle = cfg.c;
+      const step = 22 * s;
+      const rad = 7.5 * s;
+      for (let x = step / 2; x < w; x += step) {
+        c.beginPath(); c.arc(x, b, rad, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(x, h - b, rad, 0, Math.PI * 2); c.fill();
+      }
+      for (let y = step / 2; y < h; y += step) {
+        c.beginPath(); c.arc(b, y, rad, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(w - b, y, rad, 0, Math.PI * 2); c.fill();
+      }
+      c.strokeStyle = cfg.a;
+      c.lineWidth = 2 * s;
+      c.setLineDash([6 * s, 5 * s]);
+      c.strokeRect(b / 2, b / 2, w - b, h - b);
+    } else if (cfg.style === 'stitch') {
+      band(b * 1.1, cfg.c);
+      c.strokeStyle = cfg.a;
+      c.lineWidth = 2.2 * s;
+      c.setLineDash([9 * s, 6 * s]);
+      c.strokeRect(b * 1.1 + 6 * s, b * 1.1 + 6 * s, w - (b * 1.1 + 6 * s) * 2, h - (b * 1.1 + 6 * s) * 2);
+    } else if (cfg.style === 'perf') {
+      band(16 * s, cfg.c);
+      c.fillStyle = cfg.a;
+      const step = 16 * s;
+      for (let x = step / 2; x < w; x += step) {
+        c.beginPath(); c.arc(x, 0, 5 * s, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(x, h, 5 * s, 0, Math.PI * 2); c.fill();
+      }
+      for (let y = step / 2; y < h; y += step) {
+        c.beginPath(); c.arc(0, y, 5 * s, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(w, y, 5 * s, 0, Math.PI * 2); c.fill();
+      }
+    } else if (cfg.style === 'neon') {
+      c.shadowColor = cfg.c;
+      c.shadowBlur = 14 * s;
+      c.strokeStyle = cfg.c;
+      c.lineWidth = 5 * s;
+      c.strokeRect(7 * s, 7 * s, w - 14 * s, h - 14 * s);
+      c.shadowColor = cfg.a;
+      c.strokeStyle = cfg.a;
+      c.lineWidth = 2 * s;
+      c.strokeRect(15 * s, 15 * s, w - 30 * s, h - 30 * s);
+    } else if (cfg.style === 'dots') {
+      band(8 * s, cfg.c);
+      c.fillStyle = cfg.a;
+      const step = 20 * s;
+      for (let x = step / 2; x < w; x += step) {
+        c.beginPath(); c.arc(x, 16 * s, 4 * s, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(x + step / 2, h - 16 * s, 4 * s, 0, Math.PI * 2); c.fill();
+      }
+      for (let y = step / 2; y < h; y += step) {
+        c.beginPath(); c.arc(16 * s, y + step / 2, 4 * s, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(w - 16 * s, y, 4 * s, 0, Math.PI * 2); c.fill();
+      }
+    } else {
+      c.strokeStyle = cfg.c;
+      c.lineWidth = 12 * s;
+      c.strokeRect(6 * s, 6 * s, w - 12 * s, h - 12 * s);
+      c.strokeStyle = cfg.a;
+      c.lineWidth = 2 * s;
+      c.strokeRect(15 * s, 15 * s, w - 30 * s, h - 30 * s);
+    }
+    c.restore();
+  }
+
+  // Aesthetic Live Theme Frame on camera stage (cute vector corners, zero emojis)
+  function drawLiveThemeFrame(c, w, h) {
+    const t = state.theme;
+    const s = Math.max(0.8, Math.min(w, h) / 560);
+    c.save();
+    c.lineJoin = 'round';
+
+    if (t === 'tokimart') {
+      const sw = 38 * s;
+      for (let x = 0, i = 0; x < w; x += sw, i++) {
+        c.fillStyle = i % 2 ? '#fffdf7' : '#dc2626';
+        c.beginPath();
+        c.moveTo(x, 0); c.lineTo(x + sw, 0); c.lineTo(x + sw, 14 * s);
+        c.arc(x + sw / 2, 14 * s, sw / 2, 0, Math.PI);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = '#dc2626';
+      c.fillRect(0, h - 10 * s, w, 10 * s);
+      c.fillStyle = '#fde047';
+      c.fillRect(0, h - 14 * s, w, 4 * s);
+      orn(c, 'barcode', w - 58 * s, h - 34 * s, 30 * s);
+      orn(c, 'cherry', 34 * s, h - 40 * s, 22 * s, '#dc2626');
+    } else if (t === 'checker-pop') {
+      const sq = 16 * s;
+      for (let x = 0, i = 0; x < w; x += sq, i++) {
+        c.fillStyle = i % 2 === 0 ? '#18181b' : '#ffffff';
+        c.fillRect(x, 0, sq, sq * 0.7);
+        c.fillRect(x, h - sq * 0.7, sq, sq * 0.7);
+      }
+      for (let y = 0, i = 0; y < h; y += sq, i++) {
+        c.fillStyle = i % 2 === 0 ? '#18181b' : '#ffffff';
+        c.fillRect(0, y, sq * 0.7, sq);
+        c.fillRect(w - sq * 0.7, y, sq * 0.7, sq);
+      }
+      orn(c, 'bolt', 34 * s, 38 * s, 20 * s, '#fde047', -0.2);
+      orn(c, 'star5', w - 36 * s, h - 38 * s, 20 * s, '#f43f5e', 0.2);
+    } else if (t === 'film-35mm') {
+      c.fillStyle = '#18181b';
+      c.fillRect(0, 0, 24 * s, h);
+      c.fillRect(w - 24 * s, 0, 24 * s, h);
+      c.fillStyle = '#f4f4f5';
+      for (let fy = 12 * s; fy < h - 12 * s; fy += 30 * s) {
+        c.beginPath();
+        c.roundRect(6 * s, fy, 12 * s, 16 * s, 3 * s);
+        c.roundRect(w - 18 * s, fy, 12 * s, 16 * s, 3 * s);
+        c.fill();
+      }
+    } else if (t === 'holo-y2k') {
+      const g = c.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#67e8f9');
+      g.addColorStop(0.5, '#f0abfc');
+      g.addColorStop(1, '#fde047');
+      c.strokeStyle = g;
+      c.lineWidth = 12 * s;
+      c.strokeRect(6 * s, 6 * s, w - 12 * s, h - 12 * s);
+      c.strokeStyle = 'rgba(255,255,255,0.85)';
+      c.lineWidth = 2 * s;
+      c.strokeRect(16 * s, 16 * s, w - 32 * s, h - 32 * s);
+      const pts = [[30, 30, 22], [w / s - 30, 30, 16], [30, h / s - 30, 16], [w / s - 30, h / s - 30, 22]];
+      pts.forEach(([px, py, rr]) => orn(c, 'star4', px * s, py * s, rr * s, '#ffffff'));
+    } else {
+      const cfg = LIVE_FRAMES[t] || { c: '#18181b', a: '#ffffff', style: 'double', orn: ['star4'], oc: ['#fde047'] };
+      drawBorderStyle(c, w, h, cfg, s);
+      const inset = 30 * s;
+      const pos = [[inset, inset, -0.25], [w - inset, inset, 0.25], [inset, h - inset, 0.25], [w - inset, h - inset, -0.25]];
+      pos.forEach(([px, py, rot], i) => {
+        orn(c, cfg.orn[i % cfg.orn.length], px, py, 22 * s, cfg.oc[i % cfg.oc.length], rot);
+      });
+    }
+    c.restore();
+  }
+
+  // Photo mat (white rounded frame) + corner stickers for the final strip
+  const MAT_THEMES = {
+    'bestie-pastel': '#ffffff', 'sakura-dream': '#ffffff', 'love-xoxo': '#fff1f2',
+    'floral-blush': '#fffdf7', 'balloon-party': '#ffffff', 'cartoon-sky': '#ffffff',
+    'pet-party': '#ffffff', 'holo-y2k': '#ffffff', 'yellow-pop': '#ffffff',
+    'anime-manga': '#ffffff', 'birthday-wine': '#ffffff', 'scrapbook-tape': '#fffdf7',
+    'checker-pop': '#ffffff', 'denim-film': '#fffdf7', 'arcade-neon': '#1e1b4b'
+  };
+
+  function decoratePhoto(c, t, x, y, w, h, idx, s) {
+    const flip = idx % 2 === 1;
+    const m = 6 * s;
+    const TL = [x + m, y + m], TR = [x + w - m, y + m], BL = [x + m, y + h - m], BR = [x + w - m, y + h - m];
+    const A = flip ? TR : TL;
+    const B = flip ? BL : BR;
+    const r = 30 * s;
+    const put = (kind, p, col, rot = 0, rr = r) => orn(c, kind, p[0], p[1], rr, col, rot);
+    switch (t) {
+      case 'bestie-pastel': put('bow', A, '#ec4899', flip ? 0.3 : -0.3); put('heart', B, '#f472b6', 0.2, r * 0.8); break;
+      case 'sakura-dream': put('sakura', A, '#f472b6'); put('sakura', B, '#fb7185', 0.5, r * 0.8); break;
+      case 'love-xoxo': put('heart', A, '#e11d48', -0.3); put('heart', B, '#fb7185', 0.3, r * 0.8); break;
+      case 'floral-blush': put('daisy', A, '#fffdf7'); put('butterfly', B, '#fda4af', 0.4, r * 0.9); break;
+      case 'balloon-party': put('balloon', A, idx % 2 ? '#3b82f6' : '#f43f5e'); put('star5', B, '#fde047', 0.2, r * 0.7); break;
+      case 'cartoon-sky': put('cloud', A, '#ffffff', 0, r * 1.1); put('star5', B, '#fde047', 0.3, r * 0.7); break;
+      case 'pet-party': put('catface', A, '#fff7ed', flip ? 0.2 : -0.2); put('paw', B, '#16a34a', 0.3, r * 0.7); break;
+      case 'holo-y2k': put('star4', A, '#ffffff', 0, r * 0.9); put('star4', B, '#fde047', 0.4, r * 0.7); break;
+      case 'yellow-pop': put('smiley', A, '#fde047'); put('bolt', B, '#f43f5e', 0.2, r * 0.7); break;
+      case 'anime-manga': put('star4', A, '#ec4899', 0, r * 0.95); put('heart', B, '#f472b6', 0.2, r * 0.7); break;
+      case 'scrapbook-tape': put('washitape', TL, '#e6c67e', -0.6, r * 0.9); put('washitape', BR, '#e6c67e', -0.6, r * 0.9); break;
+      case 'birthday-wine': put('lollipop', A, idx % 2 ? '#f472b6' : '#38bdf8', 0.3, r * 0.8); put('star5', B, '#fde047', 0.2, r * 0.7); break;
+      case 'checker-pop': put('bolt', A, '#fde047', -0.2, r * 0.8); put('star5', B, '#f43f5e', 0.3, r * 0.7); break;
+      case 'denim-film': put('sakura', A, '#3b82f6'); put('star4', B, '#e0f2fe', 0, r * 0.7); break;
+      case 'arcade-neon': put('heart', A, '#f43f5e', 0, r * 0.7); put('bolt', B, '#00f5d4', 0.2, r * 0.7); break;
+      case 'tokicam-maroon': put('star4', A, '#fde047', 0, r * 0.6); break;
+      case 'tokicam-blue': put('star4', B, '#fde047', 0, r * 0.6); break;
+      case 'lace-linen': put('daisy', A, '#fde68a', 0, r * 0.75); break;
+      default: break;
+    }
   }
 
   // Rich 17-Theme Strip/Grid Compositor with Proportional Scaling & Vector Ornaments
@@ -2503,11 +2815,32 @@
         stripCtx.fillText('_ □ ×', x + drawW - 2, y - 11);
       }
 
-      stripCtx.drawImage(shotCanvas, x, y, drawW, drawH);
-
-      stripCtx.lineWidth = 3;
-      stripCtx.strokeStyle = t === 'arcade-neon' ? '#00f5d4' : (t === 'film-35mm' ? '#f59e0b' : '#0f172a');
-      stripCtx.strokeRect(x, y, drawW, drawH);
+      const matCol = MAT_THEMES[t];
+      if (matCol) {
+        const mm = 10 * s;
+        const rr = 18 * s;
+        stripCtx.save();
+        stripCtx.shadowColor = 'rgba(0,0,0,0.25)';
+        stripCtx.shadowBlur = 12 * s;
+        stripCtx.shadowOffsetY = 4 * s;
+        stripCtx.fillStyle = matCol;
+        stripCtx.beginPath();
+        stripCtx.roundRect(x - mm, y - mm, drawW + mm * 2, drawH + mm * 2, rr + mm * 0.5);
+        stripCtx.fill();
+        stripCtx.restore();
+        stripCtx.save();
+        stripCtx.beginPath();
+        stripCtx.roundRect(x, y, drawW, drawH, rr);
+        stripCtx.clip();
+        stripCtx.drawImage(shotCanvas, x, y, drawW, drawH);
+        stripCtx.restore();
+      } else {
+        stripCtx.drawImage(shotCanvas, x, y, drawW, drawH);
+        stripCtx.lineWidth = 3;
+        stripCtx.strokeStyle = t === 'arcade-neon' ? '#00f5d4' : (t === 'film-35mm' ? '#f59e0b' : '#0f172a');
+        stripCtx.strokeRect(x, y, drawW, drawH);
+      }
+      decoratePhoto(stripCtx, t, x, y, drawW, drawH, idx, s);
 
       if (t === 'tokimart') {
         const tagW = Math.round(94 * s);
